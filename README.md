@@ -17,6 +17,7 @@
 ## 目录
 
 - [为什么是 TeMates](#为什么是-temates)
+- [界面预览](#界面预览)
 - [功能特性](#功能特性)
 - [下载与安装](#下载与安装)
 - [使用方法](#使用方法)
@@ -47,6 +48,22 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 - **本地优先**：会议记录、录音与全文转写只保存在本机；没有账户体系、没有遥测；云端转写与模型服务由你自己选择。
 - **没有 API Key 也能用**：只配置转写时，用规则提取生成“基础纪要”；什么都不配置时，仍可录音并手动导入已有的 Teams 转写文本。
 - **Microsoft Teams 风格紫白界面**：紫色主色、白色卡片与浅紫画布，记录、转写、纪要与设置集中在一个清晰的工作台里。
+
+## 界面预览
+
+> 以下截图均取自**全新安装的初始状态**：没有任何演示数据、示例文案或示例文件；窗口为默认的紧凑尺寸 1180 × 760。
+
+| 工作台（初始状态） | 会议记录（初始状态） |
+| --- | --- |
+| ![工作台](docs/screenshots/home.png) | ![会议记录](docs/screenshots/meetings.png) |
+
+| 录音室 | 设置 |
+| --- | --- |
+| ![录音室](docs/screenshots/studio.png) | ![设置](docs/screenshots/settings.png) |
+
+| 设置 · Microsoft Teams 集成 |
+| --- |
+| ![Teams 集成设置](docs/screenshots/settings-teams.png) |
 
 ## 功能特性
 
@@ -363,7 +380,7 @@ TeMates/
 ├─ python/                       # 可选本机 faster-whisper 桥接脚本
 ├─ tests/                        # Vitest 单元测试（42 项）
 ├─ scripts/                      # 图标生成脚本
-├─ docs/                         # Teams 集成教程、隐私说明
+├─ docs/                         # Teams 集成教程、隐私说明、界面截图
 ├─ build/                        # 应用图标资源
 ├─ .github/workflows/ci.yml      # Windows CI：测试 + 类型检查 + 构建
 ├─ LICENSE                       # MIT
