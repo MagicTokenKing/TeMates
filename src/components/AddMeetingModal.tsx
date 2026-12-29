@@ -134,7 +134,7 @@ export function AddMeetingModal({ onClose, onCreated }: Props) {
             className="input"
             value={joinUrl}
             onChange={(event) => setJoinUrl(event.target.value)}
-            placeholder="https://teams.microsoft.com/..."
+            placeholder="Teams 入会链接"
           />
         </label>
         <label className="field">

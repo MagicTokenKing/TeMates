@@ -476,7 +476,7 @@ export function SettingsPage() {
                   className="input"
                   value={llm.baseUrl}
                   onChange={(event) => setLlm({ ...llm, baseUrl: event.target.value })}
-                  placeholder="https://api.example.com/v1"
+                  placeholder="服务地址"
                   spellCheck={false}
                 />
               </label>
@@ -723,7 +723,7 @@ export function SettingsPage() {
                   className="input"
                   value={teams.msClientId}
                   onChange={(event) => setTeams({ ...teams, msClientId: event.target.value })}
-                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  placeholder="应用 ID"
                   spellCheck={false}
                 />
               </label>
@@ -778,7 +778,7 @@ export function SettingsPage() {
                   className="input"
                   value={teams.icsUrl}
                   onChange={(event) => setTeams({ ...teams, icsUrl: event.target.value })}
-                  placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics"
+                  placeholder="ICS 订阅地址"
                   spellCheck={false}
                 />
               </div>

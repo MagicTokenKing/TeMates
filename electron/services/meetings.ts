@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { JsonFile, ensureDir, newId } from '../lib/store';
+import { splitSampleMeetings } from '../lib/samples';
 import {
   extractiveMinutes,
   parseTranscriptText,
@@ -134,8 +135,38 @@ export class MeetingsService {
         changed = true;
       }
     }
-    if (changed) this.file.write(list);
-    return list;
+    let kept = list;
+    if (process.env.TEMATES_KEEP_SAMPLES !== '1') {
+      const split = splitSampleMeetings(list);
+      if (split.removed.length > 0) {
+        this.backupSamples(split.removed);
+        kept = split.kept;
+        changed = true;
+      }
+    }
+    if (changed) this.file.write(kept);
+    return kept;
+  }
+
+  /** Demo records never appear in the app: back them up and drop their audio folders. */
+  private backupSamples(samples: Meeting[]): void {
+    const backupFile = path.join(this.dataDir, 'sample-meetings.backup.json');
+    const target = fs.existsSync(backupFile) ? `${backupFile}.${Date.now()}` : backupFile;
+    try {
+      fs.writeFileSync(target, JSON.stringify(samples, null, 2), 'utf8');
+    } catch {
+      /* a failed backup must not block removing demo records from the UI */
+    }
+    const root = path.resolve(this.recordingsDir);
+    for (const sample of samples) {
+      const dir = path.resolve(path.join(this.recordingsDir, sample.id));
+      if (!dir.startsWith(root + path.sep)) continue;
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        /* ignore audio cleanup failure */
+      }
+    }
   }
 
   private persist(): void {
@@ -189,7 +220,6 @@ export class MeetingsService {
       ...(optionalText(draft.organizer, 80) ? { organizer: optionalText(draft.organizer, 80) } : {}),
       source: draft.source ?? 'manual',
       ...(draft.externalId ? { externalId: draft.externalId } : {}),
-      ...(draft.isSample ? { isSample: true } : {}),
       status: 'scheduled',
       transcript: [],
       createdAt: now,

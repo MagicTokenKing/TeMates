@@ -29,7 +29,7 @@ const app = await electron.launch({
   executablePath,
   args: ['.'],
   cwd: root,
-  env: { ...process.env, TEMATES_DATA_DIR: dataDir },
+  env: { ...process.env, TEMATES_DATA_DIR: dataDir, TEMATES_KEEP_SAMPLES: '1' },
   timeout: 60_000
 });
 

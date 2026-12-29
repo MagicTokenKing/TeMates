@@ -135,19 +135,6 @@ export function HomePage() {
                 opacity={index % 5 === 2 ? 0.94 : 0.86}
               />
             ))}
-            <g transform="translate(138 28)">
-              <rect width="124" height="28" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.26)" />
-              <circle cx="17" cy="14" r="4" fill="#FF8FA8" />
-              <text x="29" y="18" fill="#FFFFFF" fontSize="11" letterSpacing="1.4" fontFamily="Segoe UI, Microsoft YaHei, sans-serif">
-                REC · 00:24:18
-              </text>
-            </g>
-            <g transform="translate(30 210)">
-              <rect width="152" height="30" rx="15" fill="rgba(255,255,255,0.09)" stroke="rgba(255,255,255,0.18)" />
-              <text x="18" y="19" fill="#E7E5FF" fontSize="10.5" letterSpacing="1.5" fontFamily="Segoe UI, Microsoft YaHei, sans-serif">
-                SYSTEM AUDIO + MIC
-              </text>
-            </g>
           </svg>
           <div className="hero-art-caption">
             <span className="hero-live-dot" /> 双路采集 · 本地优先 · 随时导出

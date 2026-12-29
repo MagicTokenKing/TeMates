@@ -14,10 +14,6 @@ interface Props {
   onCreated?: (meeting: Meeting) => void;
 }
 
-const PLACEHOLDER = `[00:00] 主持人：今天主要确认三件事：交付节点、测试安排和上线风险。
-[00:18] 张三：测试环境本周五前准备好，我负责跟进。
-[00:35] 李四：上线时间建议定在下周三，前提是回归测试全部通过。`;
-
 export function ImportTranscriptModal({ onClose, onCreated }: Props) {
   const { upsertMeeting, notify } = useApp();
   const initial = useMemo(() => {
@@ -113,7 +109,7 @@ export function ImportTranscriptModal({ onClose, onCreated }: Props) {
             className="textarea textarea-lg"
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder={PLACEHOLDER}
+            placeholder="粘贴会议文字稿"
             rows={8}
           />
           <span className="field-hint">
