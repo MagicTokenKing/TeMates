@@ -214,32 +214,41 @@ export async function transcribeAudio(
   config: RuntimeAsrConfig,
   audio: Buffer,
   mimeType: string,
-  fileName: string
+  fileName: string,
+  prompt?: string
 ): Promise<string> {
   if (config.preset === 'local') {
-    return transcribeWithLocalWhisper(config, audio, fileName);
+    return transcribeWithLocalWhisper(config, audio, fileName, prompt);
   }
   if (!config.model.trim()) throw new Error('未填写语音转写模型名称');
   if (!config.apiKey && !isLocalEndpoint(config.baseUrl)) throw new Error('未配置语音转写 API Key');
   const url = apiEndpoint(config.baseUrl, '/audio/transcriptions');
-  const form = new FormData();
-  form.append('file', new Blob([new Uint8Array(audio)], { type: mimeType || 'audio/webm' }), fileName);
-  form.append('model', config.model.trim());
-  if (config.language && config.language !== 'auto') form.append('language', config.language);
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: authHeaders(config.apiKey),
-      body: form,
-      signal: AbortSignal.timeout(120_000)
-    });
-  } catch (error) {
-    throw friendlyNetworkError(error, url);
+  const send = async (withPrompt: boolean): Promise<{ ok: boolean; status: number; text: string }> => {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(audio)], { type: mimeType || 'audio/webm' }), fileName);
+    form.append('model', config.model.trim());
+    if (config.language && config.language !== 'auto') form.append('language', config.language);
+    if (withPrompt && prompt && prompt.trim()) form.append('prompt', prompt.trim());
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: authHeaders(config.apiKey),
+        body: form,
+        signal: AbortSignal.timeout(120_000)
+      });
+    } catch (error) {
+      throw friendlyNetworkError(error, url);
+    }
+    return { ok: response.ok, status: response.status, text: await response.text() };
+  };
+  let result = await send(true);
+  // Some gateways reject the continuity prompt; retry once without it.
+  if (!result.ok && result.status === 400 && prompt && prompt.trim()) {
+    result = await send(false);
   }
-  const text = await response.text();
-  if (!response.ok) throw new Error(`语音转写失败（${extractErrorMessage(text, response.status)}）`);
+  const text = result.text;
+  if (!result.ok) throw new Error(`语音转写失败（${extractErrorMessage(text, result.status)}）`);
   let data: Record<string, unknown>;
   try {
     data = JSON.parse(text) as Record<string, unknown>;
@@ -393,13 +402,14 @@ function runLocalAsr(args: string[], timeoutMs: number): Promise<LocalRunResult>
   });
 }
 
-async function transcribeWithLocalWhisper(config: RuntimeAsrConfig, audio: Buffer, fileName: string): Promise<string> {
+async function transcribeWithLocalWhisper(config: RuntimeAsrConfig, audio: Buffer, fileName: string, prompt?: string): Promise<string> {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'temates-asr-'));
   const extension = path.extname(fileName) || (fileName.endsWith('.wav') ? '.wav' : '.webm');
   const audioPath = path.join(tempDir, `audio${extension}`);
   try {
     fs.writeFileSync(audioPath, audio);
     const args = ['--audio', audioPath, '--model', config.model || 'small', '--language', config.language || 'auto'];
+    if (prompt && prompt.trim()) args.push('--prompt', prompt.trim());
     const result = await runLocalAsr(args, 10 * 60_000);
     return (result.text ?? '').trim();
   } finally {

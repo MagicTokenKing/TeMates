@@ -59,7 +59,7 @@ const LANGUAGES = [
   { value: 'ko', label: '한국어' }
 ];
 
-const SEGMENT_OPTIONS = [10, 15, 20, 30];
+const SEGMENT_OPTIONS = [2, 3, 5, 10, 15];
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (next: boolean) => void; label: string }) {
   return (
@@ -77,7 +77,7 @@ export function SettingsPage() {
   const [llm, setLlm] = useState<LlmForm>({ preset: 'deepseek', baseUrl: '', model: '', availableModels: [] });
   const [asr, setAsr] = useState<AsrForm>({ preset: 'openai', baseUrl: '', model: '', language: 'zh', availableModels: [] });
   const [teams, setTeams] = useState<TeamsConfig>({ msClientId: '', msTenantId: 'common', icsUrl: '' });
-  const [general, setGeneral] = useState<GeneralConfig>({ displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true, recordingConsent: false });
+  const [general, setGeneral] = useState<GeneralConfig>({ displayName: '我（本机）', segmentSeconds: 3, autoGenerateMinutes: true, recordingConsent: false });
   const [keys, setKeys] = useState<KeyState>({ llmKey: '', asrKey: '', clearLlm: false, clearAsr: false });
   const [showLlmKey, setShowLlmKey] = useState(false);
   const [showAsrKey, setShowAsrKey] = useState(false);
@@ -819,6 +819,7 @@ export function SettingsPage() {
                   </option>
                 ))}
               </select>
+              <span className="field-hint">越小越快，请求更频繁。</span>
             </label>
           </div>
 

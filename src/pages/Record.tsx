@@ -130,7 +130,7 @@ export function RecordPage() {
   const liveFeedRef = useRef<HTMLDivElement | null>(null);
 
   const asrReady = settings !== null && (settings.asr.preset === 'local' || Boolean(settings.asr.baseUrl && settings.asr.hasApiKey));
-  const liveEnabled = asrReady;
+  const liveEnabled = asrReady && settings?.asr.preset !== 'local';
   const segmentSeconds = settings?.general.segmentSeconds ?? 15;
 
   const selectableMeetings = useMemo(() => {

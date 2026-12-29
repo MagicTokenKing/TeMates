@@ -28,6 +28,7 @@ export interface StoredSettings {
   general: GeneralConfig;
   localModels: LocalModelOption[];
   localAsrModels: LocalModelOption[];
+  flags: { segmentSecondsTouched: boolean };
   secrets: {
     llmApiKey: string;
     asrApiKey: string;
@@ -52,7 +53,8 @@ function defaultSettings(): StoredSettings {
     llm: { preset: DEFAULT_LLM_PRESET, baseUrl: llm.baseUrl, model: llm.model },
     asr: { preset: DEFAULT_ASR_PRESET, baseUrl: asr.baseUrl, model: asr.model, language: 'zh' },
     teams: { msClientId: '', msTenantId: 'common', icsUrl: '' },
-    general: { displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true, recordingConsent: false },
+    general: { displayName: '我（本机）', segmentSeconds: 3, autoGenerateMinutes: true, recordingConsent: false },
+    flags: { segmentSecondsTouched: false },
     localModels: [],
     localAsrModels: [],
     secrets: { llmApiKey: '', asrApiKey: '' }
@@ -82,6 +84,7 @@ export class SettingsService {
       asr: { ...base.asr, ...(loaded.asr ?? {}) },
       teams: { ...base.teams, ...(loaded.teams ?? {}) },
       general: { ...base.general, ...(loaded.general ?? {}) },
+      flags: { ...base.flags, ...(loaded.flags ?? {}) },
       localModels: Array.isArray(loaded.localModels)
         ? loaded.localModels.filter(
             (item): item is LocalModelOption => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string')
@@ -95,8 +98,12 @@ export class SettingsService {
       secrets: { ...base.secrets, ...(loaded.secrets ?? {}) }
     };
     if (!this.data.teams.msTenantId) this.data.teams.msTenantId = 'common';
-    if (!Number.isFinite(this.data.general.segmentSeconds)) this.data.general.segmentSeconds = 15;
-    this.data.general.segmentSeconds = Math.min(60, Math.max(8, Math.round(this.data.general.segmentSeconds)));
+    if (!Number.isFinite(this.data.general.segmentSeconds)) this.data.general.segmentSeconds = 3;
+    this.data.general.segmentSeconds = Math.min(60, Math.max(2, Math.round(this.data.general.segmentSeconds)));
+    // Installs that never customized the old 15 s default move to the new fast default.
+    if (!this.data.flags.segmentSecondsTouched && this.data.general.segmentSeconds === 15) {
+      this.data.general.segmentSeconds = 3;
+    }
   }
 
   getDataDir(): string {
@@ -133,6 +140,7 @@ export class SettingsService {
       general: { ...this.data.general },
       localModels: [...this.data.localModels],
       localAsrModels: [...this.data.localAsrModels],
+      flags: { ...this.data.flags },
       secrets: { ...this.data.secrets }
     };
 
@@ -168,7 +176,8 @@ export class SettingsService {
     if (patch.general) {
       next.general.displayName = cleanString(patch.general.displayName, next.general.displayName) || '我（本机）';
       if (typeof patch.general.segmentSeconds === 'number' && Number.isFinite(patch.general.segmentSeconds)) {
-        next.general.segmentSeconds = Math.min(60, Math.max(8, Math.round(patch.general.segmentSeconds)));
+        next.general.segmentSeconds = Math.min(60, Math.max(2, Math.round(patch.general.segmentSeconds)));
+        next.flags.segmentSecondsTouched = true;
       }
       if (typeof patch.general.autoGenerateMinutes === 'boolean') {
         next.general.autoGenerateMinutes = patch.general.autoGenerateMinutes;

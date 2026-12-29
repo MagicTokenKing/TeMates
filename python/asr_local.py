@@ -30,6 +30,7 @@ def main():
     parser.add_argument("--audio", help="Path to an audio file (webm/opus, wav, mp3, m4a ...)")
     parser.add_argument("--model", default="small", help="faster-whisper model name or local path")
     parser.add_argument("--language", default="auto", help="Language code (zh, en ...) or 'auto'")
+    parser.add_argument("--prompt", default="", help="Previous transcript text used as a continuity hint")
     parser.add_argument("--check", action="store_true", help="Only verify that faster-whisper is importable")
     args = parser.parse_args()
 
@@ -58,6 +59,7 @@ def main():
             vad_filter=True,
             beam_size=5,
             condition_on_previous_text=False,
+            initial_prompt=args.prompt or None,
         )
         text = "".join(segment.text for segment in segments).strip()
         emit({"ok": True, "text": text})

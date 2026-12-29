@@ -77,7 +77,7 @@ export class RecordingEngine {
   constructor(options: RecordingEngineOptions) {
     this.options = options;
     this.meetingId = options.meetingId;
-    this.segmentMs = Math.max(8, options.segmentMs) * 1000;
+    this.segmentMs = Math.max(2, options.segmentMs) * 1000;
     this.enableLiveTranscription = options.enableLiveTranscription;
   }
 
@@ -200,8 +200,11 @@ export class RecordingEngine {
         break;
       }
       const segmentStart = performance.now();
+      let peak = 0;
       while (!this.stopped && !this.paused && performance.now() - segmentStart < this.segmentMs) {
         await sleep(120);
+        const levels = this.getLevels();
+        peak = Math.max(peak, track === 'remote' ? levels.remote : levels.local);
       }
       if (recorder.state !== 'inactive') {
         try {
@@ -213,7 +216,9 @@ export class RecordingEngine {
       await stoppedPromise;
       const endMs = this.elapsedMs();
       const blob = new Blob(chunks, { type: this.mimeType || 'audio/webm' });
-      if (this.enableLiveTranscription && blob.size > 400 && endMs > startMs) {
+      // Skip silent segments so short live chunks do not flood the ASR service.
+      const silent = peak < 0.008;
+      if (this.enableLiveTranscription && !silent && blob.size > 400 && endMs > startMs) {
         const currentIndex = index;
         index += 1;
         this.queueChunk(track, currentIndex, startMs, endMs, blob);

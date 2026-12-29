@@ -5,6 +5,7 @@ import { splitSampleMeetings, visibleMeetings } from '../lib/samples';
 import {
   extractiveMinutes,
   parseTranscriptText,
+  stripEchoedPrefix,
   transcriptDurationMs
 } from '../../shared/minutes';
 import type {
@@ -324,6 +325,8 @@ export class MeetingsService {
     if (meeting.status !== 'recording') return Promise.resolve({ ok: false, error: '会议不在录制状态' });
     const asr = this.settings.getAsrRuntime();
     if (!isAsrConfigured(asr)) return Promise.resolve({ ok: false, error: '未配置语音转写服务' });
+    // Local faster-whisper reloads the model per call, so it only transcribes the full recording at the end.
+    if (asr.preset === 'local') return Promise.resolve({ ok: true, skipped: true, text: '' });
 
     let task!: Promise<ChunkResult>;
     task = (async (): Promise<ChunkResult> => {
@@ -335,11 +338,19 @@ export class MeetingsService {
             : Buffer.from(input.data as unknown as Uint8Array);
         if (buffer.length === 0) return { ok: true, skipped: true, text: '' };
         const extension = extensionForMime(input.mimeType);
-        const text = (
-          await transcribeAudio(asr, buffer, input.mimeType || 'audio/webm', `segment-${input.track}-${input.index}.${extension}`)
+        const latest = this.find(input.meetingId);
+        const previousSegments = (latest?.transcript ?? [])
+          .filter((segment) => segment.source === input.track)
+          .sort((a, b) => a.startMs - b.startMs)
+          .slice(-2);
+        const previousText = previousSegments.map((segment) => segment.text).join('');
+        const prompt = previousText.slice(-160);
+        const raw = (
+          await transcribeAudio(asr, buffer, input.mimeType || 'audio/webm', `segment-${input.track}-${input.index}.${extension}`, prompt)
         )
           .replace(/\s+/g, ' ')
           .trim();
+        const text = stripEchoedPrefix(previousSegments[previousSegments.length - 1]?.text ?? '', raw);
         if (!text) return { ok: true, skipped: true, text: '' };
         const current = this.find(input.meetingId);
         // A last-moment live chunk may finish after saveRecording switched the

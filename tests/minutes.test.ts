@@ -7,6 +7,7 @@ import {
   formatTranscriptForPrompt,
   normalizeLlmMinutes,
   parseTranscriptText,
+  stripEchoedPrefix,
   truncateTranscript
 } from '../shared/minutes';
 
@@ -223,5 +224,19 @@ describe('buildMarkdown', () => {
     expect(md).toContain('基础提取模式（未经大模型润色，建议人工复核）');
     expect(md).toContain('本次会议未识别到明确的待办事项。');
     expect(md).toContain('本次会议未识别到明确的风险或阻塞项。');
+  });
+});
+
+describe('stripEchoedPrefix', () => {
+  it('removes a prompt tail echoed by the model', () => {
+    expect(stripEchoedPrefix('今天讨论上线计划', '上线计划，明天提交测试报告')).toBe('明天提交测试报告');
+    expect(stripEchoedPrefix('你好世界', '你好世界')).toBe('');
+  });
+
+  it('keeps unrelated text and ignores very short overlaps', () => {
+    expect(stripEchoedPrefix('第一句', '第二句')).toBe('第二句');
+    expect(stripEchoedPrefix('', '只有新内容')).toBe('只有新内容');
+    expect(stripEchoedPrefix('第一句', '   ')).toBe('');
+    expect(stripEchoedPrefix('甲乙丙丁', '丁戊')).toBe('丁戊');
   });
 });

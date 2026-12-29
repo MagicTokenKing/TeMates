@@ -36,7 +36,7 @@ describe('SettingsService', () => {
     expect(initial.asr.preset).toBe('openai');
     expect(initial.llm.hasApiKey).toBe(false);
     expect(initial.teams.msRedirectUri).toBe('http://localhost:53682/callback');
-    expect(initial.general.segmentSeconds).toBe(15);
+    expect(initial.general.segmentSeconds).toBe(3);
     expect(JSON.stringify(initial)).not.toContain('apiKey"');
 
     service.update({ llm: { apiKey: 'sk-secret-llm' }, asr: { apiKey: 'sk-secret-asr' } });
@@ -81,7 +81,7 @@ describe('SettingsService', () => {
   it('clamps segment length and normalizes blank tenant/display name', () => {
     const service = new SettingsService(dir, '1.0.0', codec);
     service.update({ general: { segmentSeconds: 1, displayName: '  ' }, teams: { msTenantId: '   ' } });
-    expect(service.getPublic().general.segmentSeconds).toBe(8);
+    expect(service.getPublic().general.segmentSeconds).toBe(2);
     expect(service.getPublic().general.displayName).toBe('我（本机）');
     expect(service.getPublic().teams.msTenantId).toBe('common');
     service.update({ general: { segmentSeconds: 999 } });
@@ -113,6 +113,32 @@ describe('recording consent flag', () => {
       expect(service.getPublic().general.recordingConsent).toBe(false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('fast live transcription defaults', () => {
+  it('upgrades the old 15 s default but keeps an explicitly chosen value', () => {
+    const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'temates-legacy-'));
+    const customDir = fs.mkdtempSync(path.join(os.tmpdir(), 'temates-custom-'));
+    try {
+      fs.writeFileSync(path.join(legacyDir, 'settings.json'), JSON.stringify({ general: { segmentSeconds: 15 } }), 'utf8');
+      expect(new SettingsService(legacyDir, '1.0.8', codec).getPublic().general.segmentSeconds).toBe(3);
+
+      fs.writeFileSync(
+        path.join(customDir, 'settings.json'),
+        JSON.stringify({ general: { segmentSeconds: 15 }, flags: { segmentSecondsTouched: true } }),
+        'utf8'
+      );
+      expect(new SettingsService(customDir, '1.0.8', codec).getPublic().general.segmentSeconds).toBe(15);
+
+      const service = new SettingsService(customDir, '1.0.8', codec);
+      service.update({ general: { segmentSeconds: 10 } });
+      expect(service.getPublic().general.segmentSeconds).toBe(10);
+      expect(new SettingsService(customDir, '1.0.8', codec).getPublic().general.segmentSeconds).toBe(10);
+    } finally {
+      fs.rmSync(legacyDir, { recursive: true, force: true });
+      fs.rmSync(customDir, { recursive: true, force: true });
     }
   });
 });

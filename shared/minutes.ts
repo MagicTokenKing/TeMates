@@ -94,6 +94,25 @@ export function parseTranscriptText(input: string): TranscriptSegment[] {
   return segments;
 }
 
+/**
+ * Short live chunks are transcribed with the previous text as a continuity
+ * prompt. Some models echo that prompt; drop the duplicated prefix so the
+ * transcript does not repeat itself.
+ */
+export function stripEchoedPrefix(previous: string, next: string): string {
+  const nextText = next.trim();
+  if (!nextText) return '';
+  const prev = previous.trim();
+  if (!prev) return nextText;
+  if (nextText === prev) return '';
+  const max = Math.min(prev.length, nextText.length, 40);
+  for (let length = max; length >= 4; length -= 1) {
+    const tail = prev.slice(prev.length - length);
+    if (nextText.startsWith(tail)) return nextText.slice(length).replace(/^[\s，,。.、；;：:！!？?]+/, '').trim();
+  }
+  return nextText;
+}
+
 export function transcriptDurationMs(transcript: TranscriptSegment[]): number {
   return transcript.reduce((max, seg) => Math.max(max, seg.endMs, seg.startMs), 0);
 }
