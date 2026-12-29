@@ -50,6 +50,8 @@ const api: TematesApi = {
   app: {
     openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url) as Promise<void>,
     openDataDir: () => ipcRenderer.invoke('app:openDataDir') as Promise<void>,
+    enterMini: () => ipcRenderer.invoke('window:enterMini') as Promise<void>,
+    exitMini: () => ipcRenderer.invoke('window:exitMini') as Promise<void>,
     readAudio: (id: string) => ipcRenderer.invoke('app:readAudio', id) as Promise<{ data: ArrayBuffer; mimeType: string } | null>,
     getInfo: () => ipcRenderer.invoke('app:getInfo'),
     onMeetingUpdated: (callback: (meeting: Meeting) => void) => {

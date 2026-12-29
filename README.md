@@ -10,7 +10,7 @@
   [![Platform](https://img.shields.io/badge/platform-Windows%20x64-D95D36?style=flat-square)](#下载与安装)
 </div>
 
-> **English overview** — TeMates is a local-first Windows desktop companion for Microsoft Teams meetings. It captures system audio (loopback) and your microphone as two separate tracks, transcribes them with any OpenAI-compatible ASR service (including one-click import of speech models from the local model service, or optional local faster-whisper), generates structured Chinese meeting minutes with an LLM (including one-click import of models from the local model service configuration; deterministic extractive fallback when no model is configured), syncs Teams calendars through Microsoft Graph or Outlook ICS, and exports Markdown. The interface uses a Microsoft Teams-inspired purple-and-white theme with Segoe UI / Microsoft YaHei typography. No Teams bot or admin deployment is required. MIT licensed.
+> **English overview** — TeMates is a local-first Windows desktop companion for Microsoft Teams meetings. It captures system audio (loopback) and your microphone as two separate tracks, transcribes them with any OpenAI-compatible ASR service (including one-click import of speech models from the local model service, or optional local faster-whisper), generates structured Chinese meeting minutes with an LLM (including one-click import of models from the local model service configuration; deterministic extractive fallback when no model is configured), syncs Teams calendars through Microsoft Graph or Outlook ICS, and exports Markdown. The interface uses a Microsoft Teams-inspired purple-and-white theme with Segoe UI / Microsoft YaHei typography, a compact 1180 × 760 default window, and a small always-on-top mini recording bar (380 × 112) that replaces the main window while recording. No Teams bot or admin deployment is required. MIT licensed.
 
 ---
 
@@ -57,13 +57,15 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 | --- | --- |
 | ![工作台](docs/screenshots/home.png) | ![会议详情](docs/screenshots/meeting-detail.png) |
 
-| 全文转写（区分远端 / 本机） | 录音室 |
+| 全文转写（区分远端 / 本机） | 录音室（点击展开） |
 | --- | --- |
 | ![全文转写](docs/screenshots/transcript.png) | ![录音室](docs/screenshots/studio.png) |
 
-| 设置：AI 纪要、语音转写 | 设置：Microsoft Teams 集成 |
+| 迷你录制条（开录后自动切换） | 设置：Microsoft Teams 集成 |
 | --- | --- |
-| ![设置](docs/screenshots/settings.png) | ![Teams 集成设置](docs/screenshots/settings-teams.png) |
+| ![迷你录制条](docs/screenshots/mini-recording.png) | ![Teams 集成设置](docs/screenshots/settings-teams.png) |
+
+> 以上截图均取自默认的紧凑窗口（1180 × 760）；开始录制后主窗口会自动收起到 380 × 112 的置顶迷你录制条。
 
 ## 功能特性
 
@@ -77,6 +79,7 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 | 导入与添加 | 手动添加会议（含入会链接、参会人）；导入已有转写文本（支持 `[mm:ss] 姓名：内容` 格式）并生成纪要 |
 | 导出 | 一键复制 Markdown；导出 `.md` 文件（含元信息、纪要、待办表格与全文转写） |
 | 界面与本地化 | Microsoft Teams 风格紫白配色；Segoe UI / 微软雅黑字体；中文界面与精简文案；数据目录可配置；API Key 与 Microsoft 令牌经系统凭据加密 |
+| 紧凑界面与迷你录制 | 默认窗口 1180 × 760，最小 1020 × 660，全套紧凑排版；开始录制后自动收起到 380 × 112 置顶迷你录制条，可暂停、结束或展开，停止后恢复原窗口并进入详情 |
 | 本机模型导入 | AI 纪要与语音转写均可选择“本机模型服务”，一键读取本机已配置的可用模型，自动加密保存接入信息并在下拉框中切换 |
 | 离线选项 | 本机 faster-whisper 转写（可选安装）+ Ollama 本地模型生成纪要 |
 
@@ -84,7 +87,7 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 
 ### 推荐：安装包
 
-1. 前往 [Releases](https://github.com/MagicTokenKing/TeMates/releases/latest) 下载最新的 `TeMates-Setup-1.0.3.exe`。
+1. 前往 [Releases](https://github.com/MagicTokenKing/TeMates/releases/latest) 下载最新的 `TeMates-Setup-1.0.4.exe`。
 2. 双击安装，按向导选择安装目录；安装完成后桌面与开始菜单会出现 **TeMates** 快捷方式。
 3. 当前安装包**未做代码签名**，Windows SmartScreen 可能提示“Windows 已保护你的电脑”。确认文件来自本仓库 Releases 后，点击“更多信息 → 仍要运行”即可。
 
@@ -140,11 +143,11 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
    - “系统声音”会自动捕获 Teams 远端参会人（通过默认扬声器 / 耳机回环）。
    - “本机麦克风”捕获你的发言。
    - 实时转写是否开启（取决于是否配置了转写服务）。
-4. 勾选 **“我已告知参会者并获得录音许可…”**，点击 **开始录制**。
-5. 录制过程中会显示计时器、双路音量波形与实时字幕；可以 **暂停 / 继续**，或点击 **结束并生成纪要**。
-6. 结束后页面自动跳转到会议详情：先保存录音，再进行转写与纪要生成。处理在后台进行，可以离开页面。
+4. 勾选 **“我已告知参会者并获录音许可”**，点击 **开始录制**。
+5. 开始后窗口自动收起到 **380 × 112 的置顶迷你录制条**：显示计时，可暂停 / 继续、结束或展开；点击展开可回到完整录音室查看实时转写，再点 **迷你窗口** 可再次收起。
+6. 点击结束录制后窗口恢复原大小并跳转到会议详情：先保存录音，再进行转写与纪要生成，处理在后台进行。
 
-**快速会议**：在录音室“关联会议”选择“不关联日程 · 快速会议”，填写主题（留空自动命名为“快速会议 · 月日 时:分”），按相同步骤开始即可。
+**快速会议**：在录音室“关联会议”选择“快速会议”，填写主题（留空自动命名为“快速会议 · 月日 时:分”），按相同步骤开始即可。
 
 录音小贴士：
 
@@ -413,6 +416,7 @@ TeMates/
 - 结束后自动保存 → 生成结构化纪要 → 进入详情页 → 复制 Markdown（剪贴板回读校验）
 - 导入带时间戳与发言人的转写并生成纪要
 - 手动添加会议并出现在列表
+- 紧凑窗口与迷你录制：默认 1180 × 760；开始录制后自动变为 380 × 112 置顶迷你条，可暂停 / 继续 / 展开 / 收起 / 结束，停止后窗口恢复原大小与位置；默认与最小 1020 × 660 窗口下各页面均无横向溢出
 - 本机模型服务：AI 纪要从真实本机配置读取 45 个模型并测试连接成功；语音转写读取到 3 个语音模型（语音识别 / 语音识别 · AI / 语音听写）且测试连接成功；Mock 服务分别验证“导入 → 切换模型 → 测试连接 → 保存 → 生成纪要”和“本机语音模型导入 → 实时分片转写 → 保存 → 生成纪要”全流程，界面文案不出现底层接入字样
 
 **未包含在本仓库自动化验证中的部分**：真实第三方 ASR / LLM 账号调用、真实 Microsoft Entra 应用与 Graph 登录（需要你的租户与凭据）、真实 Teams 通话中的系统声音回环效果（受声卡、耳机、蓝牙与 Windows 音频设置影响）、NSIS 安装包在全新机器上的安装体验。这些部分需要结合你的实际环境验证；如遇问题欢迎提交 Issue 并附上应用内错误提示（请勿包含 API Key 或会议机密内容）。

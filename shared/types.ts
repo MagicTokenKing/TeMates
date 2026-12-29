@@ -243,6 +243,8 @@ export interface TematesApi {
   app: {
     openExternal(url: string): Promise<void>;
     openDataDir(): Promise<void>;
+    enterMini(): Promise<void>;
+    exitMini(): Promise<void>;
     readAudio(id: string): Promise<{ data: ArrayBuffer; mimeType: string } | null>;
     getInfo(): Promise<AppInfo>;
     onMeetingUpdated(callback: (meeting: Meeting) => void): () => void;

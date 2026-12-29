@@ -8,7 +8,9 @@ import {
   ExternalLink,
   Info,
   Loader2,
+  Maximize2,
   Mic,
+  Minimize2,
   Pause,
   Play,
   Radio,
@@ -24,7 +26,7 @@ import { speakerLabel } from '../../shared/minutes';
 import { api, errorText } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { RecordingEngine, type RecordingResult } from '../lib/recording';
-import { BrandLockup } from '../components/Logo';
+import { BrandLockup, LogoMark } from '../components/Logo';
 import { StatusPill } from '../components/Badges';
 import { truncate } from '../lib/ui';
 
@@ -116,6 +118,7 @@ export function RecordPage() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [sources, setSources] = useState({ remote: true, local: true });
   const [saveError, setSaveError] = useState('');
+  const [mini, setMini] = useState(false);
 
   const engineRef = useRef<RecordingEngine | null>(null);
   const stoppedResultRef = useRef<RecordingResult | null>(null);
@@ -172,6 +175,7 @@ export function RecordPage() {
         engineRef.current = null;
         void engine.abort();
       }
+      void api.app.exitMini().catch(() => undefined);
     };
   }, []);
 
@@ -258,6 +262,12 @@ export function RecordPage() {
       setElapsedSec(0);
       setConsent(false);
       setStatus('recording');
+      try {
+        await api.app.enterMini();
+        setMini(true);
+      } catch {
+        setMini(false);
+      }
     } catch (err) {
       if (engine) await engine.abort();
       if (createdQuick) {
@@ -288,6 +298,14 @@ export function RecordPage() {
   const handleStop = async () => {
     const engine = engineRef.current;
     if (!engine || !activeMeeting || status === 'saving' || status === 'save-error') return;
+    if (mini) {
+      try {
+        await api.app.exitMini();
+      } catch {
+        /* ignore */
+      }
+      setMini(false);
+    }
     setStatus('saving');
     setError('');
     try {
@@ -315,6 +333,24 @@ export function RecordPage() {
     }
   };
 
+  const expandFromMini = async () => {
+    try {
+      await api.app.exitMini();
+    } catch {
+      /* ignore */
+    }
+    setMini(false);
+  };
+
+  const collapseToMini = async () => {
+    try {
+      await api.app.enterMini();
+      setMini(true);
+    } catch {
+      /* ignore */
+    }
+  };
+
   const recordingLevel = () => {
     const levels = engineRef.current?.getLevels();
     if (!levels) return 0;
@@ -331,6 +367,39 @@ export function RecordPage() {
           : '';
 
   const isActiveView = Boolean(activeMeeting) && status !== 'idle' && status !== 'starting';
+
+  if (mini && activeMeeting && (status === 'recording' || status === 'paused' || status === 'saving')) {
+    return (
+      <div className="mini-page">
+        <div className="mini-drag">
+          <span className="mini-brand">
+            <LogoMark size={15} /> TeMates
+          </span>
+          <span className="mini-label">{status === 'paused' ? '已暂停' : status === 'saving' ? '保存中' : '录制中'}</span>
+        </div>
+        <div className="mini-body">
+          <div className="mini-main">
+            <span className={`mini-dot ${status === 'paused' || status === 'saving' ? 'is-paused' : ''}`} />
+            <span className="mini-timer">{formatClock(elapsedSec)}</span>
+          </div>
+          <span className="mini-subject" title={activeMeeting.subject}>
+            {activeMeeting.subject}
+          </span>
+          <div className="mini-controls">
+            <button type="button" className="mini-btn" onClick={togglePause} disabled={status === 'saving'} title={status === 'paused' ? '继续' : '暂停'}>
+              {status === 'paused' ? <Play size={15} /> : <Pause size={15} />}
+            </button>
+            <button type="button" className="mini-btn mini-btn-stop" onClick={handleStop} disabled={status === 'saving'} title="结束录制">
+              {status === 'saving' ? <Loader2 size={15} className="spin" /> : <Square size={12} fill="currentColor" />}
+            </button>
+            <button type="button" className="mini-btn" onClick={() => void expandFromMini()} disabled={status === 'saving'} title="展开窗口">
+              <Maximize2 size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="studio-page">
@@ -548,6 +617,9 @@ export function RecordPage() {
                   {status === 'saving' ? '正在保存录音' : status === 'paused' ? '已暂停' : 'REC · 正在录制'}
                 </span>
                 <span className="rec-subject">{activeMeeting.subject}</span>
+                <button type="button" className="rec-mini-btn" onClick={() => void collapseToMini()} title="收起到迷你窗口">
+                  <Minimize2 size={13} /> 迷你窗口
+                </button>
               </div>
 
               <div className="rec-timer" aria-live="off">

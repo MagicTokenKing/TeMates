@@ -35,7 +35,12 @@ import type {
 
 app.setName('TeMates');
 
+const WINDOW_DEFAULTS = { width: 1180, height: 760, minWidth: 1020, minHeight: 660, overlayHeight: 34 };
+const MINI_SIZE = { width: 380, height: 112 };
+
 let mainWindow: BrowserWindow | null = null;
+let normalBounds: Electron.Rectangle | null = null;
+let miniMode = false;
 let dataDir = '';
 let settingsService: SettingsService;
 let meetingsService: MeetingsService;
@@ -61,10 +66,10 @@ function isTrustedWebContents(contents: Electron.WebContents | null): boolean {
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1420,
-    height: 920,
-    minWidth: 1120,
-    minHeight: 740,
+    width: WINDOW_DEFAULTS.width,
+    height: WINDOW_DEFAULTS.height,
+    minWidth: WINDOW_DEFAULTS.minWidth,
+    minHeight: WINDOW_DEFAULTS.minHeight,
     show: false,
     backgroundColor: '#F5F5FA',
     title: 'TeMates',
@@ -72,7 +77,7 @@ function createWindow(): void {
     titleBarStyle: 'hidden',
     titleBarOverlay:
       process.platform === 'win32' || process.platform === 'linux'
-        ? { color: '#F5F5FA', symbolColor: '#242424', height: 40 }
+        ? { color: '#F5F5FA', symbolColor: '#242424', height: WINDOW_DEFAULTS.overlayHeight }
         : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -87,6 +92,8 @@ function createWindow(): void {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   mainWindow.on('closed', () => {
     mainWindow = null;
+    miniMode = false;
+    normalBounds = null;
   });
 
   // Never navigate the app window to arbitrary sites; open http(s) links externally.
@@ -111,6 +118,43 @@ function createWindow(): void {
   if (process.env.TEMATES_DEVTOOLS === '1') {
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   }
+}
+
+function setTitleBarOverlay(options: { color: string; symbolColor: string; height: number }): void {
+  try {
+    mainWindow?.setTitleBarOverlay(options);
+  } catch {
+    /* overlay is only available on Windows/Linux */
+  }
+}
+
+/** Shrinks the main window into a small always-on-top recording bar. */
+function enterMiniMode(): void {
+  const win = mainWindow;
+  if (!win || miniMode || win.isDestroyed()) return;
+  normalBounds = win.isMaximized() ? win.getNormalBounds() : win.getBounds();
+  if (win.isMaximized()) win.unmaximize();
+  miniMode = true;
+  win.setMinimumSize(300, 96);
+  win.setResizable(false);
+  win.setBounds({ x: normalBounds.x, y: normalBounds.y, width: MINI_SIZE.width, height: MINI_SIZE.height });
+  win.setAlwaysOnTop(true, 'floating');
+  setTitleBarOverlay({ color: '#2b2a5e', symbolColor: '#ffffff', height: 30 });
+  if (!win.isVisible()) win.show();
+}
+
+/** Restores the main window to its pre-recording size and position. */
+function exitMiniMode(): void {
+  const win = mainWindow;
+  if (!win || !miniMode || win.isDestroyed()) return;
+  miniMode = false;
+  win.setAlwaysOnTop(false);
+  win.setResizable(true);
+  win.setMinimumSize(WINDOW_DEFAULTS.minWidth, WINDOW_DEFAULTS.minHeight);
+  setTitleBarOverlay({ color: '#F5F5FA', symbolColor: '#242424', height: WINDOW_DEFAULTS.overlayHeight });
+  const target = normalBounds ?? { width: WINDOW_DEFAULTS.width, height: WINDOW_DEFAULTS.height };
+  win.setBounds(target);
+  normalBounds = null;
 }
 
 function configureMediaCapture(): void {
@@ -249,6 +293,12 @@ function registerIpc(): void {
     if (!audio) return null;
     const slice = audio.data.buffer.slice(audio.data.byteOffset, audio.data.byteOffset + audio.data.byteLength);
     return { data: slice, mimeType: audio.mimeType };
+  });
+  ipcMain.handle('window:enterMini', () => {
+    enterMiniMode();
+  });
+  ipcMain.handle('window:exitMini', () => {
+    exitMiniMode();
   });
   ipcMain.handle('app:getInfo', () => ({
     version: app.getVersion(),
