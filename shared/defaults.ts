@@ -79,6 +79,14 @@ export const LLM_PRESETS: LlmPresetDef[] = [
 
 export const ASR_PRESETS: AsrPresetDef[] = [
   {
+    id: 'gateway',
+    label: '本机模型服务',
+    baseUrl: '',
+    model: '',
+    hint: '从本机配置导入可用语音模型。',
+    needsKey: false
+  },
+  {
     id: 'openai',
     label: 'OpenAI 语音转写',
     baseUrl: 'https://api.openai.com/v1',

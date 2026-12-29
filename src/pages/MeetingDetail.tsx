@@ -669,6 +669,7 @@ export function MeetingDetailPage() {
               <Headphones size={15} /> 录音已保存{meeting.durationSec ? ` · ${formatDuration(meeting.durationSec)}` : ''}
             </span>
           </div>
+          {meeting.error && <p className="state-hint">{meeting.error}</p>}
           <div className="state-actions">
             {asrReady ? (
               <button type="button" className="btn btn-primary" onClick={regenerate} disabled={busyAction === 'regen'}>

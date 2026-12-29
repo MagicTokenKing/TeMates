@@ -20,6 +20,7 @@ const api: TematesApi = {
     get: () => ipcRenderer.invoke('settings:get') as Promise<PublicSettings>,
     update: (patch: SettingsPatch) => ipcRenderer.invoke('settings:update', patch) as Promise<PublicSettings>,
     importLocalModels: () => ipcRenderer.invoke('settings:importModels') as Promise<PublicSettings>,
+    importLocalAsrModels: () => ipcRenderer.invoke('settings:importAsrModels') as Promise<PublicSettings>,
     testLlm: (draft?: LlmDraft) => ipcRenderer.invoke('settings:testLlm', draft),
     testAsr: (draft?: AsrDraft) => ipcRenderer.invoke('settings:testAsr', draft)
   },

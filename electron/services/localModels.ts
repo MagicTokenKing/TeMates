@@ -94,3 +94,65 @@ export function importLocalModelsFromFile(filePath: string = defaultModelSourceP
   }
   return parseModelSource(raw);
 }
+
+/** Friendly Chinese labels for the local speech models while keeping fallback names neutral. */
+export function cleanAsrModelName(name: string, id: string): string {
+  const cleaned = cleanModelName(name, id);
+  const lower = cleaned.toLowerCase();
+  if (lower.includes('ai speech recognition')) return '语音识别 · AI';
+  if (lower.includes('speech recognition')) return '语音识别';
+  if (lower === 'dictation') return '语音听写';
+  return cleaned;
+}
+
+/** Reads speech-to-text models from the same local model service (kind=transcription). */
+export async function fetchLocalTranscriptionModels(
+  baseUrl: string,
+  apiKey: string,
+  timeoutMs = 15_000
+): Promise<LocalModelOption[]> {
+  const endpoint = `${baseUrl.replace(/\/+$/, '')}/models?kind=transcription`;
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  } catch {
+    throw new Error('无法连接本机模型服务');
+  }
+  if (!response.ok) {
+    throw new Error('无法读取本机语音模型列表');
+  }
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('本机语音模型列表无法解析');
+  }
+  const root = payload as { data?: unknown; models?: unknown };
+  const list: unknown[] = Array.isArray(payload)
+    ? payload
+    : Array.isArray(root?.data)
+      ? root.data
+      : Array.isArray(root?.models)
+        ? root.models
+        : [];
+  const hasKindField = list.some((item) => item && typeof item === 'object' && 'kind' in (item as Record<string, unknown>));
+  const models: LocalModelOption[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as Record<string, unknown>;
+    if (hasKindField && record.kind !== undefined && String(record.kind).toLowerCase() !== 'transcription') continue;
+    const id = typeof record.id === 'string' ? record.id.trim() : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    models.push({ id, name: cleanAsrModelName(typeof record.name === 'string' ? record.name : '', id) });
+  }
+  if (models.length === 0) {
+    throw new Error('本机配置中没有可用的语音模型');
+  }
+  return models;
+}

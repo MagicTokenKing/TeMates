@@ -173,6 +173,10 @@ function registerIpc(): void {
     settingsService.importLocalModels();
     return publicSettings();
   });
+  ipcMain.handle('settings:importAsrModels', async () => {
+    await settingsService.importLocalAsrModels();
+    return publicSettings();
+  });
   ipcMain.handle('settings:testLlm', (_event, draft?: LlmDraft) => testLlm(settingsService.getLlmRuntime(draft)));
   ipcMain.handle('settings:testAsr', (_event, draft?: AsrDraft) => testAsr(settingsService.getAsrRuntime(draft)));
 

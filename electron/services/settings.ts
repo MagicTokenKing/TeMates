@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { JsonFile } from '../lib/store';
 import { createSecretCodec, type SecretCodec } from '../lib/secrets';
-import { importLocalModelsFromFile } from './localModels';
+import { fetchLocalTranscriptionModels, importLocalModelsFromFile } from './localModels';
 import {
   DEFAULT_ASR_PRESET,
   DEFAULT_LLM_PRESET,
@@ -27,6 +27,7 @@ export interface StoredSettings {
   teams: TeamsConfig;
   general: GeneralConfig;
   localModels: LocalModelOption[];
+  localAsrModels: LocalModelOption[];
   secrets: {
     llmApiKey: string;
     asrApiKey: string;
@@ -53,6 +54,7 @@ function defaultSettings(): StoredSettings {
     teams: { msClientId: '', msTenantId: 'common', icsUrl: '' },
     general: { displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true },
     localModels: [],
+    localAsrModels: [],
     secrets: { llmApiKey: '', asrApiKey: '' }
   };
 }
@@ -85,6 +87,11 @@ export class SettingsService {
             (item): item is LocalModelOption => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string')
           )
         : [],
+      localAsrModels: Array.isArray(loaded.localAsrModels)
+        ? loaded.localAsrModels.filter(
+            (item): item is LocalModelOption => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string')
+          )
+        : [],
       secrets: { ...base.secrets, ...(loaded.secrets ?? {}) }
     };
     if (!this.data.teams.msTenantId) this.data.teams.msTenantId = 'common';
@@ -103,7 +110,11 @@ export class SettingsService {
         hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.llmApiKey)),
         availableModels: this.data.localModels.map((model) => ({ ...model }))
       },
-      asr: { ...this.data.asr, hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.asrApiKey)) },
+      asr: {
+        ...this.data.asr,
+        hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.asrApiKey)),
+        availableModels: this.data.localAsrModels.map((model) => ({ ...model }))
+      },
       teams: {
         ...this.data.teams,
         msRedirectUri: MS_REDIRECT_URI,
@@ -121,6 +132,7 @@ export class SettingsService {
       teams: { ...this.data.teams },
       general: { ...this.data.general },
       localModels: [...this.data.localModels],
+      localAsrModels: [...this.data.localAsrModels],
       secrets: { ...this.data.secrets }
     };
 
@@ -182,6 +194,27 @@ export class SettingsService {
       },
       localModels: imported.models,
       secrets: { ...this.data.secrets, llmApiKey: this.codec.encrypt(imported.apiKey) }
+    };
+    this.data = next;
+    this.file.write(next);
+    return this.getPublic();
+  }
+
+  /** Imports speech-to-text models from the local model service; UI wording stays neutral. */
+  async importLocalAsrModels(sourcePath?: string): Promise<PublicSettings> {
+    const imported = importLocalModelsFromFile(sourcePath);
+    const models = await fetchLocalTranscriptionModels(imported.baseUrl, imported.apiKey);
+    const keepCurrent = this.data.asr.preset === 'gateway' && models.some((model) => model.id === this.data.asr.model);
+    const next: StoredSettings = {
+      ...this.data,
+      asr: {
+        preset: 'gateway',
+        baseUrl: imported.baseUrl,
+        model: keepCurrent ? this.data.asr.model : models[0].id,
+        language: this.data.asr.language || 'zh'
+      },
+      localAsrModels: models,
+      secrets: { ...this.data.secrets, asrApiKey: this.codec.encrypt(imported.apiKey) }
     };
     this.data = next;
     this.file.write(next);

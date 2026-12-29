@@ -48,6 +48,7 @@ interface KeyState {
 }
 
 type LlmForm = LlmConfig & { availableModels: LocalModelOption[] };
+type AsrForm = AsrConfig & { availableModels: LocalModelOption[] };
 
 const LANGUAGES = [
   { value: 'zh', label: '中文（普通话）' },
@@ -74,7 +75,7 @@ export function SettingsPage() {
   const hydratedRef = useRef(false);
 
   const [llm, setLlm] = useState<LlmForm>({ preset: 'deepseek', baseUrl: '', model: '', availableModels: [] });
-  const [asr, setAsr] = useState<AsrConfig>({ preset: 'openai', baseUrl: '', model: '', language: 'zh' });
+  const [asr, setAsr] = useState<AsrForm>({ preset: 'openai', baseUrl: '', model: '', language: 'zh', availableModels: [] });
   const [teams, setTeams] = useState<TeamsConfig>({ msClientId: '', msTenantId: 'common', icsUrl: '' });
   const [general, setGeneral] = useState<GeneralConfig>({ displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true });
   const [keys, setKeys] = useState<KeyState>({ llmKey: '', asrKey: '', clearLlm: false, clearAsr: false });
@@ -82,6 +83,7 @@ export function SettingsPage() {
   const [showAsrKey, setShowAsrKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [importingModels, setImportingModels] = useState(false);
+  const [importingAsrModels, setImportingAsrModels] = useState(false);
   const [testing, setTesting] = useState<'llm' | 'asr' | null>(null);
   const [testResults, setTestResults] = useState<{ llm?: TestResult; asr?: TestResult }>({});
   const [connecting, setConnecting] = useState(false);
@@ -94,7 +96,13 @@ export function SettingsPage() {
       model: next.llm.model,
       availableModels: next.llm.availableModels ?? []
     });
-    setAsr({ preset: next.asr.preset, baseUrl: next.asr.baseUrl, model: next.asr.model, language: next.asr.language });
+    setAsr({
+      preset: next.asr.preset,
+      baseUrl: next.asr.baseUrl,
+      model: next.asr.model,
+      language: next.asr.language,
+      availableModels: next.asr.availableModels ?? []
+    });
     setTeams({ msClientId: next.teams.msClientId, msTenantId: next.teams.msTenantId || 'common', icsUrl: next.teams.icsUrl });
     setGeneral({ displayName: next.general.displayName, segmentSeconds: next.general.segmentSeconds, autoGenerateMinutes: next.general.autoGenerateMinutes });
     setKeys({ llmKey: '', asrKey: '', clearLlm: false, clearAsr: false });
@@ -119,6 +127,7 @@ export function SettingsPage() {
 
   const asrLocal = asr.preset === 'local';
   const isGateway = llm.preset === 'gateway';
+  const isAsrGateway = asr.preset === 'gateway';
 
   const importLocalModels = async (silent = false): Promise<boolean> => {
     setImportingModels(true);
@@ -162,15 +171,48 @@ export function SettingsPage() {
     });
   };
 
+  const importLocalAsrModels = async (silent = false): Promise<boolean> => {
+    setImportingAsrModels(true);
+    try {
+      const updated = await api.settings.importLocalAsrModels();
+      setAsr({
+        preset: 'gateway',
+        baseUrl: updated.asr.baseUrl,
+        model: updated.asr.model,
+        language: updated.asr.language,
+        availableModels: updated.asr.availableModels ?? []
+      });
+      setKeys((previous) => ({ ...previous, asrKey: '', clearAsr: false }));
+      setTestResults((previous) => ({ ...previous, asr: undefined }));
+      await refreshSettings();
+      if (!silent) notify(`已导入 ${updated.asr.availableModels.length} 个语音模型`, 'success');
+      return true;
+    } catch (error) {
+      notify(errorText(error), 'error');
+      return false;
+    } finally {
+      setImportingAsrModels(false);
+    }
+  };
+
   const changeAsrPreset = (preset: AsrPreset) => {
+    setTestResults((previous) => ({ ...previous, asr: undefined }));
+    if (preset === 'gateway') {
+      const previous = { ...asr };
+      setAsr((current) => ({ ...current, preset: 'gateway' }));
+      void importLocalAsrModels(true).then((ok) => {
+        if (!ok) setAsr(previous);
+      });
+      return;
+    }
     const def = getAsrPreset(preset);
     setAsr((previous) => ({
       preset,
       baseUrl: preset === 'custom' ? previous.baseUrl : def.baseUrl,
       model: preset === 'custom' ? previous.model : preset === 'local' ? (previous.model && previous.preset === 'local' ? previous.model : def.model) : def.model,
-      language: previous.language
+      language: previous.language,
+      availableModels: []
     }));
-    setTestResults((previous) => ({ ...previous, asr: undefined }));
   };
 
   const buildPayload = (): SettingsPatch => ({
@@ -239,6 +281,10 @@ export function SettingsPage() {
   };
 
   const testAsrConnection = async () => {
+    if (isAsrGateway && !asr.model.trim()) {
+      setTestResults((previous) => ({ ...previous, asr: { ok: false, message: '请先导入模型' } }));
+      return;
+    }
     setTesting('asr');
     setTestResults((previous) => ({ ...previous, asr: undefined }));
     try {
@@ -247,7 +293,7 @@ export function SettingsPage() {
         baseUrl: asrLocal ? '' : asr.baseUrl,
         model: asr.model,
         language: asr.language,
-        apiKey: keys.asrKey.trim() || undefined
+        apiKey: isAsrGateway ? undefined : keys.asrKey.trim() || undefined
       };
       const result = await api.settings.testAsr(draft);
       setTestResults((previous) => ({ ...previous, asr: result }));
@@ -519,18 +565,40 @@ export function SettingsPage() {
                 ))}
               </select>
             </label>
-            <label className="field">
-              <span className="field-label">{asrLocal ? 'Whisper 模型' : '模型名称'}</span>
-              <input
-                className="input"
-                value={asr.model}
-                onChange={(event) => setAsr({ ...asr, model: event.target.value })}
-                placeholder={asrLocal ? 'small' : '模型名称'}
-              />
-            </label>
+            {isAsrGateway ? (
+              <label className="field">
+                <span className="field-label">
+                  可用模型
+                  <span className={`key-state ${asr.availableModels.length > 0 ? 'is-set' : ''}`}>{asr.availableModels.length} 个</span>
+                </span>
+                <select
+                  className="select"
+                  value={asr.model}
+                  onChange={(event) => setAsr({ ...asr, model: event.target.value })}
+                  disabled={asr.availableModels.length === 0 || importingAsrModels}
+                >
+                  {asr.availableModels.length === 0 && <option value="">尚未导入模型</option>}
+                  {asr.availableModels.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className="field">
+                <span className="field-label">{asrLocal ? 'Whisper 模型' : '模型名称'}</span>
+                <input
+                  className="input"
+                  value={asr.model}
+                  onChange={(event) => setAsr({ ...asr, model: event.target.value })}
+                  placeholder={asrLocal ? 'small' : '模型名称'}
+                />
+              </label>
+            )}
           </div>
           <div className="form-grid form-grid-2">
-            {!asrLocal && (
+            {!asrLocal && !isAsrGateway && (
               <label className="field">
                 <span className="field-label">Base URL</span>
                 <input
@@ -553,7 +621,15 @@ export function SettingsPage() {
               </select>
             </label>
           </div>
-          {!asrLocal ? (
+          {isAsrGateway ? (
+            <div className="gateway-row">
+              <span className="field-hint">从本机配置导入可用语音模型。</span>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => void importLocalAsrModels(false)} disabled={importingAsrModels || saving}>
+                {importingAsrModels ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+                {importingAsrModels ? '导入中…' : '导入模型'}
+              </button>
+            </div>
+          ) : !asrLocal ? (
             <label className="field">
               <span className="field-label">
                 API Key
@@ -598,7 +674,7 @@ export function SettingsPage() {
             </div>
           )}
           <div className="test-row">
-            <button type="button" className="btn btn-outline btn-sm" onClick={testAsrConnection} disabled={testing !== null}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={testAsrConnection} disabled={testing !== null || importingAsrModels}>
               {testing === 'asr' ? <Loader2 size={15} className="spin" /> : <Waves size={15} />}
               {testing === 'asr' ? '测试中…' : '测试连接'}
             </button>

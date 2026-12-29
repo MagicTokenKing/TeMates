@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
 }));
 
 import type { SecretCodec } from '../electron/lib/secrets';
-import { cleanModelName, importLocalModelsFromFile, parseModelSource } from '../electron/services/localModels';
+import { cleanAsrModelName, cleanModelName, fetchLocalTranscriptionModels, importLocalModelsFromFile, parseModelSource } from '../electron/services/localModels';
 import { SettingsService } from '../electron/services/settings';
 
 const codec: SecretCodec = {
@@ -168,5 +168,92 @@ describe('SettingsService.importLocalModels', () => {
     const reloaded = new SettingsService(dataDir, '1.0.2', codec);
     expect(reloaded.getPublic().llm.availableModels).toHaveLength(3);
     expect(reloaded.getLlmRuntime({ preset: 'gateway', baseUrl: 'http://127.0.0.1:3425/v1', model: 'auto/deepseek-v4.1-flash' }).apiKey).toBe('local-token');
+  });
+});
+
+
+describe('local speech model import', () => {
+  let dir: string;
+  let sourceFile: string;
+  const speechPayload = {
+    object: 'list',
+    data: [
+      { id: 'workbuddy/workbuddy-transcribe', name: 'WorkBuddy speech recognition', kind: 'transcription' },
+      { id: 'workbuddy-ai/workbuddy-transcribe', name: 'WorkBuddy AI speech recognition', kind: 'transcription' },
+      { id: 'codex/codex-transcribe', name: 'Dictation', kind: 'transcription' },
+      { id: 'auto/glm-5.3', name: 'GLM-5.3', kind: 'chat' },
+      { id: 'workbuddy/workbuddy-transcribe', name: 'duplicate', kind: 'transcription' }
+    ]
+  };
+  const mockFetch = (payload: unknown, status = 200) => {
+    const fn = vi.fn(async () => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  };
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temates-asr-models-'));
+    sourceFile = path.join(dir, 'models.json');
+    fs.writeFileSync(sourceFile, JSON.stringify(SOURCE), 'utf8');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads transcription models, filters other kinds and produces friendly neutral names', async () => {
+    const fetchMock = mockFetch(speechPayload);
+    const models = await fetchLocalTranscriptionModels('http://127.0.0.1:3425/v1/', 'local-token');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:3425/v1/models?kind=transcription',
+      expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ Authorization: 'Bearer local-token' }) })
+    );
+    expect(models).toEqual([
+      { id: 'workbuddy/workbuddy-transcribe', name: '语音识别' },
+      { id: 'workbuddy-ai/workbuddy-transcribe', name: '语音识别 · AI' },
+      { id: 'codex/codex-transcribe', name: '语音听写' }
+    ]);
+    expect(cleanAsrModelName('WorkBuddy speech recognition', 'x')).toBe('语音识别');
+    for (const model of models) expect(model.name).not.toMatch(/magpie|反代/i);
+  });
+
+  it('throws neutral errors when no speech models or service is unreachable', async () => {
+    mockFetch({ data: [{ id: 'auto/glm-5.3', name: 'GLM-5.3', kind: 'chat' }] });
+    await expect(fetchLocalTranscriptionModels('http://127.0.0.1:3425/v1', 'k')).rejects.toThrow('本机配置中没有可用的语音模型');
+    mockFetch({ error: 'nope' }, 500);
+    await expect(fetchLocalTranscriptionModels('http://127.0.0.1:3425/v1', 'k')).rejects.toThrow('无法读取本机语音模型列表');
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
+    await expect(fetchLocalTranscriptionModels('http://127.0.0.1:3425/v1', 'k')).rejects.toThrow('无法连接本机模型服务');
+  });
+
+  it('imports speech models into settings, encrypts the key and keeps a still-available choice', async () => {
+    mockFetch(speechPayload);
+    const dataDir = path.join(dir, 'data');
+    const service = new SettingsService(dataDir, '1.0.3', codec);
+    const updated = await service.importLocalAsrModels(sourceFile);
+    expect(updated.asr).toMatchObject({
+      preset: 'gateway',
+      baseUrl: 'http://127.0.0.1:3425/v1',
+      model: 'workbuddy/workbuddy-transcribe',
+      language: 'zh',
+      hasApiKey: true
+    });
+    expect(updated.asr.availableModels).toHaveLength(3);
+    expect(JSON.stringify(updated)).not.toContain('local-token');
+    expect(service.getAsrRuntime()).toMatchObject({
+      preset: 'gateway',
+      baseUrl: 'http://127.0.0.1:3425/v1',
+      model: 'workbuddy/workbuddy-transcribe',
+      apiKey: 'local-token',
+      language: 'zh'
+    });
+    const stored = fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8');
+    expect(stored).not.toContain('local-token');
+    expect(stored).toContain('enc:');
+
+    service.update({ asr: { model: 'codex/codex-transcribe' } });
+    const again = await service.importLocalAsrModels(sourceFile);
+    expect(again.asr.model).toBe('codex/codex-transcribe');
+    expect(new SettingsService(dataDir, '1.0.3', codec).getPublic().asr.availableModels).toHaveLength(3);
   });
 });
