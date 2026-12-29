@@ -16,3 +16,8 @@ export function splitSampleMeetings(meetings: Meeting[]): SampleSplit {
     removed: meetings.filter((meeting) => meeting.isSample === true)
   };
 }
+
+/** Meetings the UI is allowed to see. Demo records only appear in dev screenshot runs. */
+export function visibleMeetings(meetings: Meeting[], keepSamples: boolean): Meeting[] {
+  return keepSamples ? [...meetings] : meetings.filter((meeting) => meeting.isSample !== true);
+}

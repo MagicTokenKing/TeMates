@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { JsonFile, ensureDir, newId } from '../lib/store';
-import { splitSampleMeetings } from '../lib/samples';
+import { splitSampleMeetings, visibleMeetings } from '../lib/samples';
 import {
   extractiveMinutes,
   parseTranscriptText,
@@ -97,6 +97,7 @@ export class MeetingsService {
   private readonly recordingsDir: string;
   private readonly pendingChunks = new Map<string, Set<Promise<ChunkResult>>>();
   private readonly chunkFailures = new Map<string, number>();
+  private readonly keepSamples = process.env.TEMATES_KEEP_SAMPLES === '1';
 
   constructor(
     private readonly dataDir: string,
@@ -192,14 +193,17 @@ export class MeetingsService {
   }
 
   list(): Meeting[] {
-    return [...this.meetings]
+    return visibleMeetings(this.meetings, this.keepSamples)
       .map((meeting) => ({ ...meeting }))
       .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
   }
 
   get(id: string): Meeting | null {
     const meeting = this.find(id);
-    return meeting ? { ...meeting } : null;
+    if (!meeting) return null;
+    // Demo records stay invisible in the meeting library and transcript views.
+    if (meeting.isSample && !this.keepSamples) return null;
+    return { ...meeting };
   }
 
   create(draft: MeetingDraft): Meeting {

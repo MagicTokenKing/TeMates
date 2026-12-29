@@ -51,7 +51,7 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 
 ## 界面预览
 
-> 下列截图来自开发时的隔离演示目录（仅截图脚本设置 `TEMATES_KEEP_SAMPLES=1` 时使用）；截图中的会议、人物与对话均为**模拟内容**，用于展示界面与纪要结构。**应用正常启动时不会显示任何演示数据**：启动时会自动清理带有演示标记的记录（备份到数据目录的 `sample-meetings.backup.json`），界面上的输入框也不包含示例文字。
+> 下列截图来自开发时的隔离演示目录（仅截图脚本设置 `TEMATES_KEEP_SAMPLES=1` 时使用）；截图中的会议、人物与对话均为**模拟内容**，用于展示界面与纪要结构。**应用正常启动时不会显示任何演示数据**：启动时会自动清理带有演示标记的记录（备份到数据目录的 `sample-meetings.backup.json`），会议记录、全文转写与详情接口对演示记录均不可见，界面上的输入框也不包含示例文字。
 
 | 工作台 | 会议详情 · 智能纪要 |
 | --- | --- |
@@ -87,7 +87,7 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 
 ### 推荐：安装包
 
-1. 前往 [Releases](https://github.com/MagicTokenKing/TeMates/releases/latest) 下载最新的 `TeMates-Setup-1.0.5.exe`。
+1. 前往 [Releases](https://github.com/MagicTokenKing/TeMates/releases/latest) 下载最新的 `TeMates-Setup-1.0.6.exe`。
 2. 双击安装，按向导选择安装目录；安装完成后桌面与开始菜单会出现 **TeMates** 快捷方式。
 3. 当前安装包**未做代码签名**，Windows SmartScreen 可能提示“Windows 已保护你的电脑”。确认文件来自本仓库 Releases 后，点击“更多信息 → 仍要运行”即可。
 
@@ -387,7 +387,7 @@ TeMates/
 │  ├─ components/                # 侧边栏、徽标、弹窗、音频播放器等
 │  └─ pages/                     # 工作台、会议记录、会议详情、录音室、设置
 ├─ python/                       # 可选本机 faster-whisper 桥接脚本
-├─ tests/                        # Vitest 单元测试（41 项）
+├─ tests/                        # Vitest 单元测试（42 项）
 ├─ scripts/                      # 图标生成、演示数据、截图脚本
 ├─ docs/                         # Teams 集成教程、隐私说明、截图
 ├─ build/                        # 应用图标资源
@@ -398,7 +398,7 @@ TeMates/
 
 ## 测试与验证
 
-仓库包含 **41 项 Vitest 单元测试**（`npm test`），覆盖：
+仓库包含 **42 项 Vitest 单元测试**（`npm test`），覆盖：
 
 - 转写文本解析（时间戳、发言人、续行、纯文本合并）
 - 基础提取（负责人 / 截止时间 / 优先级 / 问题句过滤 / 不编造内容）
@@ -408,7 +408,7 @@ TeMates/
 - Microsoft Graph 日期解析与事件转换
 - 设置与密钥（不向渲染进程暴露 Key、留空保持、显式清除、数值边界、持久化）
 - 本机模型导入（对话模型与语音模型的来源解析、语音模型列表过滤与中文名清理、密钥加密、模型保留与目录持久化）
-- 演示数据隔离（启动时将带演示标记的记录从真实会议中分离并备份）
+- 演示数据隔离（启动时将带演示标记的记录从真实会议中分离并备份；会议列表与详情接口对演示记录不可见）
 
 此外，在 **Windows 11 + Electron 45.8.2** 上使用 Playwright 驱动真实应用做了端到端冒烟验证（Chromium 模拟媒体设备 + 本地 Mock OpenAI 兼容服务）：
 

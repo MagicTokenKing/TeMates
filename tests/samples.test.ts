@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Meeting } from '../shared/types';
-import { splitSampleMeetings } from '../electron/lib/samples';
+import { splitSampleMeetings, visibleMeetings } from '../electron/lib/samples';
 
 function meeting(id: string, isSample?: boolean): Meeting {
   return {
@@ -29,5 +29,13 @@ describe('splitSampleMeetings', () => {
     const result = splitSampleMeetings(all);
     expect(result.removed).toEqual([]);
     expect(result.kept).toEqual(all);
+  });
+});
+
+describe('visibleMeetings', () => {
+  it('hides demo records from the UI unless the dev flag is set', () => {
+    const all = [meeting('real'), meeting('demo', true)];
+    expect(visibleMeetings(all, false).map((item) => item.id)).toEqual(['real']);
+    expect(visibleMeetings(all, true).map((item) => item.id)).toEqual(['real', 'demo']);
   });
 });
