@@ -455,7 +455,7 @@ export function MeetingDetailPage() {
       return;
     }
     if (action === 'rerecord') {
-      navigate(`/record?meetingId=${meeting.id}`);
+      navigate(`/record?start=1&meetingId=${meeting.id}`);
       return;
     }
     setBusyAction('retranscribe');
@@ -601,8 +601,8 @@ export function MeetingDetailPage() {
             </div>
           </div>
           <div className="state-actions">
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => navigate(`/record?meetingId=${meeting.id}`)}>
-              <Video size={17} /> 进入录音室
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => navigate(`/record?start=1&meetingId=${meeting.id}`)}>
+              <Video size={17} /> 开始录制
             </button>
             {meeting.joinUrl && (
               <button type="button" className="btn btn-outline btn-lg" onClick={joinTeams}>

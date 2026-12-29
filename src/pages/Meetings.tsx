@@ -225,7 +225,7 @@ export function MeetingsPage() {
                       className="btn btn-primary btn-sm"
                       onClick={(event) => {
                         event.stopPropagation();
-                        navigate(`/record?meetingId=${meeting.id}`);
+                        navigate(`/record?start=1&meetingId=${meeting.id}`);
                       }}
                     >
                       <Video size={14} /> 开始录制

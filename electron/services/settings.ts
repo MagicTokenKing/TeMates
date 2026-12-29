@@ -52,7 +52,7 @@ function defaultSettings(): StoredSettings {
     llm: { preset: DEFAULT_LLM_PRESET, baseUrl: llm.baseUrl, model: llm.model },
     asr: { preset: DEFAULT_ASR_PRESET, baseUrl: asr.baseUrl, model: asr.model, language: 'zh' },
     teams: { msClientId: '', msTenantId: 'common', icsUrl: '' },
-    general: { displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true },
+    general: { displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true, recordingConsent: false },
     localModels: [],
     localAsrModels: [],
     secrets: { llmApiKey: '', asrApiKey: '' }
@@ -172,6 +172,9 @@ export class SettingsService {
       }
       if (typeof patch.general.autoGenerateMinutes === 'boolean') {
         next.general.autoGenerateMinutes = patch.general.autoGenerateMinutes;
+      }
+      if (typeof patch.general.recordingConsent === 'boolean') {
+        next.general.recordingConsent = patch.general.recordingConsent;
       }
     }
 

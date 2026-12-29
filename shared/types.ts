@@ -30,6 +30,8 @@ export interface GeneralConfig {
   displayName: string;
   segmentSeconds: number;
   autoGenerateMinutes: boolean;
+  /** User has acknowledged the recording-consent notice; enables one-click recording. */
+  recordingConsent: boolean;
 }
 
 export interface SettingsPatch {

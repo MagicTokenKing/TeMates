@@ -55,7 +55,7 @@ export function Sidebar() {
         </div>
       </section>
 
-      <Link to="/record" className="side-record">
+      <Link to="/record?start=1" className="side-record">
         <span className="side-record-icon">
           <Video size={16} />
         </span>
@@ -65,6 +65,9 @@ export function Sidebar() {
         </span>
       </Link>
 
+      <Link to="/record" className="side-setup">
+        录制设置
+      </Link>
       <div className="sidebar-foot">v{version} · MIT</div>
     </aside>
   );

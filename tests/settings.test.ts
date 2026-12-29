@@ -99,3 +99,20 @@ describe('SettingsService', () => {
     expect(second.getLlmRuntime().apiKey).toBe('persisted');
   });
 });
+
+describe('recording consent flag', () => {
+  it('defaults to false and persists across instances', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temates-consent-'));
+    try {
+      const service = new SettingsService(dir, '1.0.7', codec);
+      expect(service.getPublic().general.recordingConsent).toBe(false);
+      service.update({ general: { recordingConsent: true } });
+      expect(service.getPublic().general.recordingConsent).toBe(true);
+      expect(new SettingsService(dir, '1.0.7', codec).getPublic().general.recordingConsent).toBe(true);
+      service.update({ general: { recordingConsent: false } });
+      expect(service.getPublic().general.recordingConsent).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

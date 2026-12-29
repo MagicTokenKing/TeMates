@@ -77,7 +77,7 @@ export function SettingsPage() {
   const [llm, setLlm] = useState<LlmForm>({ preset: 'deepseek', baseUrl: '', model: '', availableModels: [] });
   const [asr, setAsr] = useState<AsrForm>({ preset: 'openai', baseUrl: '', model: '', language: 'zh', availableModels: [] });
   const [teams, setTeams] = useState<TeamsConfig>({ msClientId: '', msTenantId: 'common', icsUrl: '' });
-  const [general, setGeneral] = useState<GeneralConfig>({ displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true });
+  const [general, setGeneral] = useState<GeneralConfig>({ displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true, recordingConsent: false });
   const [keys, setKeys] = useState<KeyState>({ llmKey: '', asrKey: '', clearLlm: false, clearAsr: false });
   const [showLlmKey, setShowLlmKey] = useState(false);
   const [showAsrKey, setShowAsrKey] = useState(false);
@@ -104,7 +104,12 @@ export function SettingsPage() {
       availableModels: next.asr.availableModels ?? []
     });
     setTeams({ msClientId: next.teams.msClientId, msTenantId: next.teams.msTenantId || 'common', icsUrl: next.teams.icsUrl });
-    setGeneral({ displayName: next.general.displayName, segmentSeconds: next.general.segmentSeconds, autoGenerateMinutes: next.general.autoGenerateMinutes });
+    setGeneral({
+      displayName: next.general.displayName,
+      segmentSeconds: next.general.segmentSeconds,
+      autoGenerateMinutes: next.general.autoGenerateMinutes,
+      recordingConsent: next.general.recordingConsent === true
+    });
     setKeys({ llmKey: '', asrKey: '', clearLlm: false, clearAsr: false });
   };
 
@@ -237,7 +242,8 @@ export function SettingsPage() {
     general: {
       displayName: general.displayName.trim() || '我（本机）',
       segmentSeconds: general.segmentSeconds,
-      autoGenerateMinutes: general.autoGenerateMinutes
+      autoGenerateMinutes: general.autoGenerateMinutes,
+      recordingConsent: general.recordingConsent
     }
   });
 
@@ -822,6 +828,14 @@ export function SettingsPage() {
               <span>关闭后需在会议详情手动生成。</span>
             </div>
             <Switch checked={general.autoGenerateMinutes} onChange={(next) => setGeneral({ ...general, autoGenerateMinutes: next })} label="录制结束后自动生成纪要" />
+          </div>
+
+          <div className="toggle-row">
+            <div>
+              <strong>已确认录制许可</strong>
+              <span>确认后，开始录制直接进入录制。</span>
+            </div>
+            <Switch checked={general.recordingConsent} onChange={(next) => setGeneral({ ...general, recordingConsent: next })} label="已确认录制许可" />
           </div>
 
           <div className="field">

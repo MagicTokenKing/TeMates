@@ -109,7 +109,7 @@ export function HomePage() {
           </h2>
           <p>记录 Teams 双路声音，自动转写并生成纪要。</p>
           <div className="hero-actions">
-            <Link to="/record" className="btn btn-accent btn-lg">
+            <Link to="/record?start=1" className="btn btn-accent btn-lg">
               <Video size={17} /> 开始录制
             </Link>
             <button type="button" className="btn btn-on-dark btn-lg" onClick={() => setShowAdd(true)}>
@@ -189,7 +189,7 @@ export function HomePage() {
           <h2>常用入口</h2>
         </div>
         <div className="quick-entry-grid">
-          <Link to="/record" className="quick-entry-card quick-entry-primary">
+          <Link to="/record?start=1" className="quick-entry-card quick-entry-primary">
             <span className="quick-entry-icon">
               <Video size={22} />
             </span>

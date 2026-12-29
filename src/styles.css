@@ -7592,3 +7592,74 @@ body {
     max-height: none;
   }
 }
+
+/* One-time recording consent gate + sidebar setup link */
+
+.consent-gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  padding: 24px;
+  background: #1f1d52;
+  color: #f4f3ff;
+}
+
+.consent-gate-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 22px 24px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  text-align: left;
+}
+
+.consent-gate-card h2 {
+  margin: 0 0 6px;
+  color: #ffffff;
+  font-size: 21px;
+}
+
+.consent-gate-card p {
+  margin: 0 0 12px;
+  color: #c9c7ee;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.consent-gate-card .consent-check {
+  margin-top: 0;
+  color: #e2e0fb;
+}
+
+.consent-gate-card .state-actions {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.consent-gate-note {
+  margin: 10px 0 0 !important;
+  color: #9d9bcd !important;
+  font-size: 11px !important;
+}
+
+.consent-gate-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c9c7ee;
+  font-size: 13px;
+}
+
+.side-setup {
+  display: block;
+  margin: -3px 0 8px;
+  color: rgba(236, 235, 250, 0.6);
+  font-size: 11px;
+  text-align: center;
+}
+
+.side-setup:hover {
+  color: #ffffff;
+}

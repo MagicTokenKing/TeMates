@@ -102,7 +102,7 @@ function mergeSegment(list: TranscriptSegment[], segment: TranscriptSegment): Tr
 export function RecordPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { meetings, settings, upsertMeeting, removeMeetingLocal, notify } = useApp();
+  const { meetings, settings, upsertMeeting, removeMeetingLocal, refreshSettings, notify } = useApp();
 
   const [selectedId, setSelectedId] = useState(() => searchParams.get('meetingId') ?? '');
   const [subject, setSubject] = useState('');
@@ -119,6 +119,11 @@ export function RecordPage() {
   const [sources, setSources] = useState({ remote: true, local: true });
   const [saveError, setSaveError] = useState('');
   const [mini, setMini] = useState(false);
+  const autoStartRequested = searchParams.get('start') === '1';
+  const [autoPhase, setAutoPhase] = useState<'none' | 'pending' | 'failed'>(autoStartRequested ? 'pending' : 'none');
+  const [consentGate, setConsentGate] = useState(false);
+  const [gateChecked, setGateChecked] = useState(false);
+  const autoStartedRef = useRef(false);
 
   const engineRef = useRef<RecordingEngine | null>(null);
   const stoppedResultRef = useRef<RecordingResult | null>(null);
@@ -262,6 +267,13 @@ export function RecordPage() {
       setElapsedSec(0);
       setConsent(false);
       setStatus('recording');
+      setAutoPhase('none');
+      if (settings && settings.general.recordingConsent !== true) {
+        void api.settings
+          .update({ general: { recordingConsent: true } })
+          .then(() => refreshSettings())
+          .catch(() => undefined);
+      }
       try {
         await api.app.enterMini();
         setMini(true);
@@ -280,7 +292,32 @@ export function RecordPage() {
       }
       setError(errorText(err));
       setStatus('idle');
+      if (autoStartRequested) setAutoPhase('failed');
     }
+  };
+
+  // One-click recording: start immediately instead of showing the preparation page.
+  useEffect(() => {
+    if (!autoStartRequested || autoStartedRef.current) return;
+    autoStartedRef.current = true;
+    if (settings?.general.recordingConsent) {
+      void handleStart();
+    } else {
+      setConsentGate(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStartRequested, settings]);
+
+  const confirmGateAndStart = async () => {
+    if (!gateChecked) return;
+    setConsentGate(false);
+    try {
+      await api.settings.update({ general: { recordingConsent: true } });
+      await refreshSettings();
+    } catch {
+      /* the checkbox itself is the acknowledgement; keep starting */
+    }
+    await handleStart();
   };
 
   const togglePause = () => {
@@ -367,6 +404,43 @@ export function RecordPage() {
           : '';
 
   const isActiveView = Boolean(activeMeeting) && status !== 'idle' && status !== 'starting';
+
+  if (consentGate) {
+    return (
+      <div className="consent-gate">
+        <div className="consent-gate-card">
+          <h2>确认录音许可</h2>
+          <p>请确认已告知参会者并获得录音许可。</p>
+          <label className="consent-check">
+            <input type="checkbox" checked={gateChecked} onChange={(event) => setGateChecked(event.target.checked)} />
+            <span className="check-ui">
+              <Check size={13} />
+            </span>
+            <span>已告知参会者并获录音许可。</span>
+          </label>
+          <div className="state-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => navigate('/')}>
+              取消
+            </button>
+            <button type="button" className="btn btn-primary" disabled={!gateChecked} onClick={() => void confirmGateAndStart()}>
+              开始录制
+            </button>
+          </div>
+          <p className="consent-gate-note">确认后不再提示，可在设置中重置。</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isActiveView && autoPhase === 'pending') {
+    return (
+      <div className="consent-gate">
+        <div className="consent-gate-loading">
+          <Loader2 size={18} className="spin" /> 正在准备录制…
+        </div>
+      </div>
+    );
+  }
 
   if (mini && activeMeeting && (status === 'recording' || status === 'paused' || status === 'saving')) {
     return (
