@@ -17,7 +17,6 @@
 ## 目录
 
 - [为什么是 TeMates](#为什么是-temates)
-- [界面预览](#界面预览)
 - [功能特性](#功能特性)
 - [下载与安装](#下载与安装)
 - [使用方法](#使用方法)
@@ -48,24 +47,6 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 - **本地优先**：会议记录、录音与全文转写只保存在本机；没有账户体系、没有遥测；云端转写与模型服务由你自己选择。
 - **没有 API Key 也能用**：只配置转写时，用规则提取生成“基础纪要”；什么都不配置时，仍可录音并手动导入已有的 Teams 转写文本。
 - **Microsoft Teams 风格紫白界面**：紫色主色、白色卡片与浅紫画布，记录、转写、纪要与设置集中在一个清晰的工作台里。
-
-## 界面预览
-
-> 下列截图来自开发时的隔离演示目录（仅截图脚本设置 `TEMATES_KEEP_SAMPLES=1` 时使用）；截图中的会议、人物与对话均为**模拟内容**，用于展示界面与纪要结构。**应用正常启动时不会显示任何演示数据**：启动时会自动清理带有演示标记的记录（备份到数据目录的 `sample-meetings.backup.json`），会议记录、全文转写与详情接口对演示记录均不可见，界面上的输入框也不包含示例文字。
-
-| 工作台 | 会议详情 · 智能纪要 |
-| --- | --- |
-| ![工作台](docs/screenshots/home.png) | ![会议详情](docs/screenshots/meeting-detail.png) |
-
-| 全文转写（区分远端 / 本机） | 录音室（点击展开） |
-| --- | --- |
-| ![全文转写](docs/screenshots/transcript.png) | ![录音室](docs/screenshots/studio.png) |
-
-| 迷你录制条（开录后自动切换） | 设置：Microsoft Teams 集成 |
-| --- | --- |
-| ![迷你录制条](docs/screenshots/mini-recording.png) | ![Teams 集成设置](docs/screenshots/settings-teams.png) |
-
-> 以上截图均取自默认的紧凑窗口（1180 × 760）；开始录制后主窗口会自动收起到 380 × 112 的置顶迷你录制条。
 
 ## 功能特性
 
@@ -347,13 +328,6 @@ npm run dist
   npm start
   ```
 
-- 生成演示数据与 README 截图：
-
-  ```bash
-  node scripts/seed-demo.mjs .electron-test-data/demo
-  node scripts/capture-screenshots.mjs
-  ```
-
 - 重新生成应用图标（`build/icon.png` / `build/icon.ico`）：
 
   ```bash
@@ -388,8 +362,8 @@ TeMates/
 │  └─ pages/                     # 工作台、会议记录、会议详情、录音室、设置
 ├─ python/                       # 可选本机 faster-whisper 桥接脚本
 ├─ tests/                        # Vitest 单元测试（42 项）
-├─ scripts/                      # 图标生成、演示数据、截图脚本
-├─ docs/                         # Teams 集成教程、隐私说明、截图
+├─ scripts/                      # 图标生成脚本
+├─ docs/                         # Teams 集成教程、隐私说明
 ├─ build/                        # 应用图标资源
 ├─ .github/workflows/ci.yml      # Windows CI：测试 + 类型检查 + 构建
 ├─ LICENSE                       # MIT
