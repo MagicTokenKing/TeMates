@@ -23,7 +23,6 @@ export function Sidebar() {
       </Link>
 
       <nav className="sidebar-nav" aria-label="主导航">
-        <div className="sidebar-section-label">MENU</div>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
@@ -39,7 +38,6 @@ export function Sidebar() {
       <div className="sidebar-spacer" />
 
       <section className="side-status" aria-label="服务状态">
-        <div className="side-status-title">SERVICE STATUS</div>
         <div className="side-status-row">
           <Sparkles size={13} />
           <span>AI 纪要</span>
@@ -63,11 +61,11 @@ export function Sidebar() {
         </span>
         <span>
           <strong>开始录制</strong>
-          <small>记录当前 Teams 会议</small>
+          <small>记录当前会议</small>
         </span>
       </Link>
 
-      <div className="sidebar-foot">TeMates v{version} · MIT License</div>
+      <div className="sidebar-foot">v{version} · MIT</div>
     </aside>
   );
 }

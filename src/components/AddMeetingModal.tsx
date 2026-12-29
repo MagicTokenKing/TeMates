@@ -74,7 +74,7 @@ export function AddMeetingModal({ onClose, onCreated }: Props) {
         source: 'manual'
       });
       upsertMeeting(meeting);
-      notify('会议已加入日程', 'success');
+      notify('已添加会议', 'success');
       onCreated?.(meeting);
       onClose();
     } catch (err) {
@@ -86,9 +86,7 @@ export function AddMeetingModal({ onClose, onCreated }: Props) {
 
   return (
     <Modal
-      eyebrow="NEW MEETING"
       title="添加会议"
-      subtitle="手动添加一场要记录的会议；也可以直接去录音室快速开始。"
       onClose={onClose}
       footer={
         <>
@@ -109,7 +107,7 @@ export function AddMeetingModal({ onClose, onCreated }: Props) {
             className="input"
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
-            placeholder="例如：B 项目周会 / 系泊方案评审"
+            placeholder="会议主题"
             maxLength={200}
             autoFocus
           />
@@ -130,25 +128,24 @@ export function AddMeetingModal({ onClose, onCreated }: Props) {
         </div>
         <label className="field">
           <span className="field-label">
-            Teams 会议链接 <span className="field-optional">可选</span>
+            Teams 链接 <span className="field-optional">可选</span>
           </span>
           <input
             className="input"
             value={joinUrl}
             onChange={(event) => setJoinUrl(event.target.value)}
-            placeholder="https://teams.microsoft.com/l/meetup-join/..."
+            placeholder="https://teams.microsoft.com/..."
           />
-          <span className="field-hint">填写后可从会议卡片一键打开 Teams 入会。也可在日历同步后自动获得。</span>
         </label>
         <label className="field">
           <span className="field-label">
-            参会人 <span className="field-optional">可选，用逗号分隔</span>
+            参会人 <span className="field-optional">可选</span>
           </span>
           <input
             className="input"
             value={attendees}
             onChange={(event) => setAttendees(event.target.value)}
-            placeholder="张三, 李四, 王五"
+            placeholder="用逗号分隔"
           />
         </label>
         {error && <div className="form-error">{error}</div>}

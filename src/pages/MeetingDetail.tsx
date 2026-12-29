@@ -130,8 +130,8 @@ function MinutesView({
         <div className="notice notice-amber">
           <Info size={17} />
           <div className="notice-body">
-            <strong>当前为“基础提取”纪要</strong>
-            <span>由规则从转写原句中筛选，未经大模型润色，可能遗漏或误判，建议人工复核。</span>
+            <strong>基础提取模式</strong>
+            <span>仅筛选转写原句，建议复核。</span>
             {!llmReady && (
               <button type="button" className="link-btn" onClick={onOpenSettings}>
                 配置 AI 模型
@@ -145,7 +145,7 @@ function MinutesView({
         <div className="minutes-main">
           <section className="card minutes-overview">
             <SectionHeading index="01" title="会议概览" />
-            <p className="overview-text">{minutes.overview || '暂无会议概览。'}</p>
+            <p className="overview-text">{minutes.overview || '暂无概览。'}</p>
           </section>
 
           <section className="card minutes-section">
@@ -253,9 +253,8 @@ function MinutesView({
           <div className="minutes-meta">
             <span>生成于 {generatedLabel}</span>
             <span>
-              全文约 {totalWords} 字 · {minutes.model ? `模型 ${minutes.model}` : minutes.mode === 'llm' ? 'AI 生成' : '基础提取'}
+              约 {totalWords} 字 · {minutes.model || (minutes.mode === 'llm' ? 'AI 生成' : '基础提取')}
             </span>
-            <span>请结合全文转写核对关键信息与待办归属。</span>
           </div>
         </aside>
       </div>
@@ -271,9 +270,9 @@ function MinutesView({
 
 function ProcessingView({ meeting }: { meeting: Meeting }) {
   const steps = [
-    { key: 'saving', title: '保存录音文件', desc: '把系统声音与本机麦克风写入本地 WebM / Opus 音频' },
-    { key: 'transcribing', title: '语音转写', desc: '按时间顺序识别发言，生成带时间戳的文字稿' },
-    { key: 'summarizing', title: '生成会议纪要', desc: '提炼概览、要点、决议、待办、风险与亮点' }
+    { key: 'saving', title: '保存录音', desc: '写入本地音频文件' },
+    { key: 'transcribing', title: '语音转写', desc: '生成带时间戳的文字稿' },
+    { key: 'summarizing', title: '生成纪要', desc: '提炼要点、决议与待办' }
   ] as const;
   const rank: Record<string, number> = { saving: 0, transcribing: 1, summarizing: 2, done: 3 };
   const current = rank[meeting.processing?.step ?? 'saving'] ?? 0;
@@ -290,9 +289,8 @@ function ProcessingView({ meeting }: { meeting: Meeting }) {
             <Sparkles size={26} />
           </span>
         </div>
-        <div className="eyebrow">PROCESSING</div>
-        <h2>正在整理这场会议</h2>
-        <p className="processing-message">{meeting.processing?.message || '请稍候，TeMates 正在处理录音…'}</p>
+        <h2>正在整理会议</h2>
+        <p className="processing-message">{meeting.processing?.message || '正在处理录音…'}</p>
         <ol className="step-list">
           {steps.map((step, index) => {
             const state = index < current ? 'done' : index === current ? 'active' : 'pending';
@@ -310,14 +308,13 @@ function ProcessingView({ meeting }: { meeting: Meeting }) {
             );
           })}
         </ol>
-        <p className="processing-hint">处理在后台进行，可以离开此页面；完成后“会议记录”中会显示结果。请勿在录制过程中退出应用。</p>
+        <p className="processing-hint">后台处理中，可离开此页面。</p>
       </section>
 
       <section className="card live-peek">
         <div className="card-heading">
           <div>
-            <div className="eyebrow">LIVE TRANSCRIPT</div>
-            <h3>实时转写片段</h3>
+            <h3>实时转写</h3>
           </div>
           <span className="todo-count">{meeting.transcript.length} 段</span>
         </div>
@@ -336,13 +333,13 @@ function ProcessingView({ meeting }: { meeting: Meeting }) {
                 </div>
               ))}
             </div>
-            <p className="live-peek-foot">全部片段将在处理完成后汇总为完整文字稿。</p>
+            
           </>
         ) : (
           <div className="live-peek-empty">
             <MessageSquareText size={24} strokeWidth={1.5} />
-            <strong>还没有转写片段</strong>
-            <p>如果实时片段识别较慢，完成后会自动对完整录音重新转写，不会遗漏内容。</p>
+            <strong>暂无转写片段</strong>
+            <p>完成后会用完整录音重新转写。</p>
           </div>
         )}
       </section>
@@ -372,8 +369,7 @@ export function MeetingDetailPage() {
           <div className="empty-icon">
             <CircleAlert size={26} strokeWidth={1.6} />
           </div>
-          <strong>会议记录不存在</strong>
-          <p>这条记录可能已被删除，或者链接已经失效。</p>
+          <strong>记录不存在或已删除</strong>
           <Link to="/meetings" className="btn btn-primary">
             <ArrowLeft size={16} /> 返回会议记录
           </Link>
@@ -478,18 +474,18 @@ export function MeetingDetailPage() {
   const confirmCopy: Record<ConfirmKind, { title: string; body: string; action: string; danger?: boolean }> = {
     delete: {
       title: '删除这条会议记录？',
-      body: '将同时删除本机保存的录音文件、文字稿与纪要，且无法恢复。',
+      body: '将删除录音、文字稿与纪要，无法恢复。',
       action: '确认删除',
       danger: true
     },
     retranscribe: {
       title: '重新转写完整录音？',
-      body: '当前的文字稿与纪要会被新的转写结果替换。录音较长时可能需要几分钟，请保持网络与转写服务可用。',
+      body: '将替换当前文字稿与纪要。',
       action: '重新转写'
     },
     rerecord: {
       title: '重新录制这场会议？',
-      body: '新录制开始时会清空当前的文字稿与纪要，并覆盖旧录音。如果只是缺少转写，建议优先重试处理。',
+      body: '将清空当前文字稿、纪要与录音。',
       action: '去录音室'
     }
   };
@@ -505,7 +501,7 @@ export function MeetingDetailPage() {
     <div className="page detail-page">
       <div className="detail-topbar">
         <Link to="/meetings" className="back-link">
-          <ArrowLeft size={16} /> 返回会议记录
+          <ArrowLeft size={16} /> 返回
         </Link>
         <div className="detail-actions">
           {canExport && (
@@ -526,7 +522,6 @@ export function MeetingDetailPage() {
 
       <header className="card detail-hero">
         <div className="detail-hero-main">
-          <div className="eyebrow">MEETING RECORD · {formatFullDate(meeting.startTime)}</div>
           <h1>{meeting.subject}</h1>
           <div className="detail-meta">
             <span>
@@ -576,7 +571,7 @@ export function MeetingDetailPage() {
       {meeting.isSample && (
         <div className="notice notice-sample">
           <Info size={16} />
-          <span>这是一条演示数据（模拟内容），用于展示 TeMates 的界面与纪要结构，不代表真实会议或真实人物。</span>
+          <span>演示数据，仅用于展示界面。</span>
         </div>
       )}
 
@@ -585,9 +580,8 @@ export function MeetingDetailPage() {
           <div className="state-icon state-icon-sage">
             <CalendarDays size={26} />
           </div>
-          <div className="eyebrow">SCHEDULED</div>
           <h2>会议尚未开始</h2>
-          <p className="state-desc">已加入日程。入会后回到这里或录音室，TeMates 会同时记录 Teams 远端声音与本机麦克风。</p>
+          <p className="state-desc">入会后在录音室开始录制。</p>
           <div className="schedule-facts">
             <div>
               <span>开始时间</span>
@@ -616,7 +610,6 @@ export function MeetingDetailPage() {
               </button>
             )}
           </div>
-          <p className="state-hint">建议先打开 Teams 入会，确认扬声器有声音，再在录音室点击“开始录制”。</p>
         </section>
       )}
 
@@ -627,9 +620,8 @@ export function MeetingDetailPage() {
           <div className="state-icon state-icon-red">
             <TriangleAlert size={26} />
           </div>
-          <div className="eyebrow">PROCESSING FAILED</div>
-          <h2>处理没有完成，但数据没有丢失</h2>
-          <p className="state-desc">{meeting.error || '上次处理被中断，请重试。'}</p>
+          <h2>处理未完成</h2>
+          <p className="state-desc">{meeting.error || '处理被中断，请重试。'}</p>
           <div className="saved-file-row">
             {hasAudio && (
               <span className="saved-file-chip">
@@ -662,7 +654,6 @@ export function MeetingDetailPage() {
               <Video size={16} /> 重新录制
             </button>
           </div>
-          <p className="state-hint">重试会优先复用已保存的录音与实时转写；若失败原因是转写服务不可用，请先配置服务或稍后再试。</p>
         </section>
       )}
 
@@ -671,12 +662,8 @@ export function MeetingDetailPage() {
           <div className="state-icon state-icon-amber">
             <Headphones size={26} />
           </div>
-          <div className="eyebrow">RECORDED</div>
-          <h2>录音已保存，等待转写</h2>
-          <p className="state-desc">
-            音频已保存在这台电脑上，尚未生成文字稿与纪要。
-            {asrReady ? '转写服务已就绪，现在可以把录音转成文字并生成纪要。' : '配置语音转写服务后，可把录音转成文字并生成纪要；录音不会离开本机。'}
-          </p>
+          <h2>录音已保存，待转写</h2>
+          <p className="state-desc">{asrReady ? '点击下方按钮转写并生成纪要。' : '配置转写服务后可生成纪要。'}</p>
           <div className="saved-file-row">
             <span className="saved-file-chip">
               <Headphones size={15} /> 录音已保存{meeting.durationSec ? ` · ${formatDuration(meeting.durationSec)}` : ''}
@@ -696,7 +683,6 @@ export function MeetingDetailPage() {
               <Video size={16} /> 重新录制
             </button>
           </div>
-          <p className="state-hint">也可以先配置基础提取模式所需的 AI 模型，让纪要更完整。转写与纪要服务均在“设置”中配置。</p>
         </section>
       )}
 
@@ -708,14 +694,11 @@ export function MeetingDetailPage() {
                 <Sparkles size={18} />
               </div>
               <div className="cta-strip-text">
-                <strong>文字稿已就绪，还差一份纪要</strong>
-                <span>
-                  已获得 {meeting.transcript.length} 段转写，约 {transcriptWords} 字。
-                  {llmReady ? '将调用已配置的大模型提炼结构化纪要。' : '当前未配置大模型，将使用基础提取模式（仅筛选转写原句，建议人工复核）。'}
-                </span>
+                <strong>文字稿已就绪</strong>
+                <span>{meeting.transcript.length} 段 · 约 {transcriptWords} 字</span>
               </div>
               <button type="button" className="btn btn-primary btn-sm" onClick={regenerate} disabled={busyAction === 'regen'}>
-                {busyAction === 'regen' ? <Loader2 size={15} className="spin" /> : <WandSparkles size={15} />} 生成会议纪要
+                {busyAction === 'regen' ? <Loader2 size={15} className="spin" /> : <WandSparkles size={15} />} 生成纪要
               </button>
             </div>
           )}
@@ -754,7 +737,7 @@ export function MeetingDetailPage() {
             </div>
             <div className="tabs-actions">
               <button type="button" className="btn btn-ghost btn-sm" onClick={regenerate} disabled={busyAction === 'regen' || !hasTranscript}>
-                {busyAction === 'regen' ? <Loader2 size={15} className="spin" /> : <WandSparkles size={15} />} 重新生成纪要
+                {busyAction === 'regen' ? <Loader2 size={15} className="spin" /> : <WandSparkles size={15} />} 重新生成
               </button>
               {hasAudio && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirm('retranscribe')} disabled={busyAction === 'retranscribe'}>
@@ -786,11 +769,11 @@ export function MeetingDetailPage() {
                   <div className="state-icon state-icon-coral">
                     <Sparkles size={24} />
                   </div>
-                  <h2>还没有生成纪要</h2>
-                  <p className="state-desc">文字稿已准备好，点击下方按钮生成结构化纪要。{llmReady ? '' : '当前未配置大模型，将使用基础提取模式。'}</p>
+                  <h2>尚未生成纪要</h2>
+                  <p className="state-desc">点击生成结构化纪要。</p>
                   <div className="state-actions">
                     <button type="button" className="btn btn-primary" onClick={regenerate} disabled={busyAction === 'regen'}>
-                      <Sparkles size={16} /> 生成会议纪要
+                      <Sparkles size={16} /> 生成纪要
                     </button>
                   </div>
                 </section>
@@ -802,18 +785,15 @@ export function MeetingDetailPage() {
             <section className="card transcript-card">
               <div className="transcript-head">
                 <div>
-                  <div className="eyebrow">FULL TRANSCRIPT</div>
                   <h2>全文转写</h2>
-                  <p>
-                    共 {sortedTranscript.length} 段 · 约 {transcriptWords} 字 · 每段标明发言来源
-                  </p>
+                  <p>{sortedTranscript.length} 段 · 约 {transcriptWords} 字</p>
                 </div>
                 <div className="search-box search-box-sm">
                   <Search size={15} />
                   <input
                     value={transcriptQuery}
                     onChange={(event) => setTranscriptQuery(event.target.value)}
-                    placeholder="在文字稿中搜索"
+                    placeholder="搜索文字稿"
                     aria-label="在文字稿中搜索"
                   />
                 </div>
@@ -825,7 +805,7 @@ export function MeetingDetailPage() {
                 <span className="speaker-chip speaker-local">
                   <Mic size={12} /> 我（本机麦克风）
                 </span>
-                <span className="transcript-legend-note">发言人由音轨来源区分；远端多位参会人无法自动拆分。</span>
+                <span className="transcript-legend-note">按音轨区分来源。</span>
               </div>
               <TranscriptList segments={sortedTranscript} query={transcriptQuery} forceHours={forceHours} />
             </section>
@@ -837,7 +817,6 @@ export function MeetingDetailPage() {
 
       {confirm && (
         <Modal
-          eyebrow={confirm === 'delete' ? 'DELETE RECORD' : confirm === 'retranscribe' ? 'RETRANSCRIBE' : 'RE-RECORD'}
           title={confirmCopy[confirm].title}
           onClose={() => setConfirm(null)}
           width={500}

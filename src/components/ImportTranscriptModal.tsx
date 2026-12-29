@@ -58,7 +58,7 @@ export function ImportTranscriptModal({ onClose, onCreated }: Props) {
         transcriptText: text
       });
       upsertMeeting(meeting);
-      notify('转写已导入，正在生成会议纪要', 'success');
+      notify('已导入，正在生成纪要', 'success');
       onCreated?.(meeting);
       onClose();
     } catch (err) {
@@ -70,9 +70,7 @@ export function ImportTranscriptModal({ onClose, onCreated }: Props) {
 
   return (
     <Modal
-      eyebrow="IMPORT TRANSCRIPT"
-      title="导入转写文本"
-      subtitle="把已有的会议文字稿（Teams 录制转写、速记稿等）交给 TeMates 生成结构化纪要。"
+      title="导入转写"
       onClose={onClose}
       width={700}
       footer={
@@ -95,7 +93,7 @@ export function ImportTranscriptModal({ onClose, onCreated }: Props) {
               className="input"
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
-              placeholder="例如：系泊方案评审会"
+              placeholder="会议主题"
               maxLength={200}
               autoFocus
             />
@@ -116,10 +114,10 @@ export function ImportTranscriptModal({ onClose, onCreated }: Props) {
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder={PLACEHOLDER}
-            rows={10}
+            rows={8}
           />
           <span className="field-hint">
-            <FileText size={13} /> 支持纯文本，也支持每行以 <code>[mm:ss] 姓名：内容</code> 开头的格式；带时间戳与发言人时，纪要引用会更准确。
+            <FileText size={13} /> 每行 <code>[mm:ss] 姓名：内容</code>，可选。
           </span>
         </label>
         {error && <div className="form-error">{error}</div>}

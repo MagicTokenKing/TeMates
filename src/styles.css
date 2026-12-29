@@ -31,7 +31,7 @@
   --red-soft: #fde7e9;
   --gold: #8764b8;
   --shadow-card: 0 1px 2px rgba(52, 50, 108, 0.04), 0 18px 40px -30px rgba(52, 50, 108, 0.35);
-  --font: "Times New Roman", "SimSun", "Songti SC", "STSong", serif;
+  --font: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
 }
 
 * {
@@ -2852,7 +2852,7 @@ mark {
   top: 4px;
   left: 10px;
   color: #8764b8;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Georgia, "Segoe UI", "Microsoft YaHei UI", serif;
   font-size: 28px;
   font-style: normal;
   line-height: 1;
@@ -5721,4 +5721,62 @@ mark {
   .quick-entry-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Local model service row & typography adjustments for the Teams-style font */
+
+.gateway-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #f7f6fd;
+}
+
+.gateway-row .field-hint {
+  flex: 1;
+  min-width: 160px;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
+}
+
+.page-head h1 {
+  font-size: 32px;
+  letter-spacing: 0;
+}
+
+.hero-card h2 {
+  font-size: 34px;
+  letter-spacing: 0;
+}
+
+.detail-hero h1 {
+  font-size: 28px;
+  letter-spacing: 0;
+}
+
+.card-heading h3,
+.quick-entry-heading h2,
+.transcript-head h2 {
+  font-size: 19px;
+  letter-spacing: 0;
+}
+
+.eyebrow,
+.sidebar-section-label,
+.side-status-title,
+.sidebar-foot,
+.brand-tagline {
+  letter-spacing: 1.2px;
 }

@@ -29,7 +29,6 @@ export function BrandLockup({ compact = false }: { compact?: boolean }) {
       <LogoMark size={compact ? 26 : 34} />
       <span className="brand-text">
         <span className="brand-name">TeMates</span>
-        {!compact && <span className="brand-tagline">MEETING INTELLIGENCE</span>}
       </span>
     </span>
   );

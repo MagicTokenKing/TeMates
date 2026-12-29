@@ -169,6 +169,10 @@ function registerIpc(): void {
     settingsService.update(patch ?? {});
     return publicSettings();
   });
+  ipcMain.handle('settings:importModels', () => {
+    settingsService.importLocalModels();
+    return publicSettings();
+  });
   ipcMain.handle('settings:testLlm', (_event, draft?: LlmDraft) => testLlm(settingsService.getLlmRuntime(draft)));
   ipcMain.handle('settings:testAsr', (_event, draft?: AsrDraft) => testAsr(settingsService.getAsrRuntime(draft)));
 

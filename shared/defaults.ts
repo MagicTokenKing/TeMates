@@ -20,6 +20,14 @@ export interface AsrPresetDef {
 
 export const LLM_PRESETS: LlmPresetDef[] = [
   {
+    id: 'gateway',
+    label: '本机模型服务',
+    baseUrl: '',
+    model: '',
+    hint: '从本机配置导入可用模型。',
+    needsKey: false
+  },
+  {
     id: 'deepseek',
     label: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com/v1',
@@ -53,7 +61,7 @@ export const LLM_PRESETS: LlmPresetDef[] = [
   },
   {
     id: 'ollama',
-    label: 'Ollama（本机模型）',
+    label: 'Ollama',
     baseUrl: 'http://127.0.0.1:11434/v1',
     model: 'qwen2.5:7b',
     hint: '数据不出本机，无需 API Key；请先启动 Ollama 并拉取对应模型。',

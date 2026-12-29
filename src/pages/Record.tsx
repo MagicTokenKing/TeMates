@@ -344,7 +344,7 @@ export function RecordPage() {
             <BrandLockup compact />
           </Link>
         )}
-        <div className="studio-topbar-title">RECORDING STUDIO · 录音室</div>
+        <div className="studio-topbar-title">录音室</div>
         <div className="studio-topbar-right">
           {topbarNote ? (
             <span className="studio-topbar-note">
@@ -365,9 +365,8 @@ export function RecordPage() {
         {!isActiveView && (
           <div className="studio-setup">
             <div className="studio-setup-left">
-              <div className="eyebrow eyebrow-light">RECORDING STUDIO · 录音室</div>
-              <h1>准备记录这场会议</h1>
-              <p className="studio-lead">同时采集 Teams 远端声音与本机麦克风，分轨转写，并在结束后整理成可执行的会议纪要。</p>
+              <h1>准备录制</h1>
+              <p className="studio-lead">记录 Teams 远端声音与本机麦克风，自动转写并生成纪要。</p>
 
               {error && (
                 <div className="studio-error" role="alert">
@@ -386,7 +385,7 @@ export function RecordPage() {
                       disabled={status === 'starting'}
                       aria-label="关联会议"
                     >
-                      <option value="">不关联日程 · 快速会议</option>
+                      <option value="">快速会议</option>
                       {selectableMeetings.map((meeting) => (
                         <option key={meeting.id} value={meeting.id}>
                           {meeting.status === 'scheduled'
@@ -420,20 +419,20 @@ export function RecordPage() {
                     {(selectedMeeting.minutes || selectedMeeting.transcript.length > 0) && (
                       <div className="studio-inline-warn">
                         <TriangleAlert size={14} />
-                        该会议已有文字稿或纪要，开始新录制会清空原有内容。若只是想重新整理，请回到会议详情使用“重新生成纪要”。
+                        该会议已有内容，重新录制将清空。
                       </div>
                     )}
                   </div>
                 ) : (
                   <label className="studio-field">
                     <span className="studio-field-label">
-                      会议主题 <em>快速会议可留空，将自动命名</em>
+                      会议主题 <em>可留空</em>
                     </span>
                     <input
                       className="studio-input"
                       value={subject}
                       onChange={(event) => setSubject(event.target.value)}
-                      placeholder="例如：系泊方案讨论 / 周例会"
+                      placeholder="输入会议主题"
                       maxLength={120}
                       disabled={status === 'starting'}
                     />
@@ -448,9 +447,8 @@ export function RecordPage() {
                   </span>
                   <div>
                     <strong>系统声音</strong>
-                    <span>Teams 远端参会人 · 通过扬声器回环捕获</span>
+                    <span>Teams 远端声音</span>
                   </div>
-                  <em>自动</em>
                 </div>
                 <div className="source-tile">
                   <span className="source-icon source-icon-coral">
@@ -458,18 +456,15 @@ export function RecordPage() {
                   </span>
                   <div>
                     <strong>本机麦克风</strong>
-                    <span>我的发言 · 建议佩戴耳机减少回声</span>
+                    <span>本机发言</span>
                   </div>
-                  <em>自动</em>
                 </div>
               </div>
 
               <div className={`studio-ai-line ${liveEnabled ? 'is-on' : 'is-off'}`}>
                 {liveEnabled ? <Sparkles size={15} /> : <Info size={15} />}
                 <span>
-                  {liveEnabled
-                    ? `实时转写已开启：每 ${segmentSeconds} 秒生成带发言来源的字幕片段。`
-                    : '未配置语音转写服务：本次仅保存录音，配置后可在会议详情中重新转写并生成纪要。'}
+                  {liveEnabled ? `实时转写已开启 · 每 ${segmentSeconds} 秒更新` : '未配置转写，仅保存录音'}
                 </span>
                 {!liveEnabled && (
                   <button type="button" className="studio-inline-link" onClick={() => navigate('/settings')}>
@@ -483,7 +478,7 @@ export function RecordPage() {
                 <span className="check-ui">
                   <Check size={13} />
                 </span>
-                <span>我已告知参会者并获得录音许可，录音仅保存在本机并用于生成会议纪要。</span>
+                <span>已告知参会者并获录音许可，录音仅存本机。</span>
               </label>
 
               <div className="studio-start-row">
@@ -504,50 +499,41 @@ export function RecordPage() {
                   )}
                 </button>
                 <span className="studio-start-hint">
-                  <ShieldCheck size={14} /> 音频与文字稿只保存在这台电脑上
+                  <ShieldCheck size={14} /> 仅保存在本机
                 </span>
               </div>
-              <p className="studio-legal">请遵守所在地法律法规与公司合规要求；未经许可请勿录制或传播他人发言。</p>
             </div>
 
             <aside className="studio-aside">
               <div className="studio-tip-card">
-                <div className="eyebrow eyebrow-light">BEFORE YOU START</div>
-                <h3>开始前的 30 秒检查</h3>
+                <h3>录制提示</h3>
                 <ol>
                   <li>
                     <span>01</span>
                     <div>
-                      <strong>先加入 Teams 会议</strong>
-                      <p>确认对方声音从默认扬声器或耳机输出；系统声音通过回环捕获，建议把 Teams 扬声器保持开启。</p>
+                      <strong>先加入会议</strong>
+                      <p>确认扬声器有声音。</p>
                     </div>
                   </li>
                   <li>
                     <span>02</span>
                     <div>
-                      <strong>佩戴耳机效果更好</strong>
-                      <p>可减少麦克风重复拾取远端声音，录音回放更清晰，也能降低回声干扰。</p>
+                      <strong>建议戴耳机</strong>
+                      <p>减少回声与重复拾音。</p>
                     </div>
                   </li>
                   <li>
                     <span>03</span>
                     <div>
-                      <strong>关闭通知与背景音乐</strong>
-                      <p>系统回环会录下电脑正在播放的所有声音，录制期间建议开启专注模式。</p>
-                    </div>
-                  </li>
-                  <li>
-                    <span>04</span>
-                    <div>
-                      <strong>了解发言来源</strong>
-                      <p>系统声音标为“远端参会人”，麦克风标为“我（本机）”；远端多人无法自动区分姓名。</p>
+                      <strong>关闭无关声音</strong>
+                      <p>通知与音乐也会被录下。</p>
                     </div>
                   </li>
                 </ol>
               </div>
               <div className="studio-aside-note">
                 <AudioLines size={16} />
-                <span>录制过程中可以切换到 Teams 窗口；请保持 TeMates 与系统声音处于播放状态，不要关闭应用。</span>
+                <span>录制中请勿关闭 TeMates。</span>
               </div>
             </aside>
           </div>
@@ -655,8 +641,8 @@ export function RecordPage() {
               </div>
               <p className="rec-hint">
                 {status === 'saving'
-                  ? '正在完成最后一个转写片段并写入本地文件，请稍候…'
-                  : '结束后录音会保存到本机，自动转写并生成纪要；处理期间可以离开录音室。'}
+                  ? '正在保存，请稍候…'
+                  : '结束后自动保存、转写并生成纪要。'}
               </p>
             </div>
 
@@ -696,8 +682,8 @@ export function RecordPage() {
                     <strong>{liveEnabled ? '等待第一段发言…' : '实时转写未开启'}</strong>
                     <p>
                       {liveEnabled
-                        ? `每 ${segmentSeconds} 秒会生成一段带发言来源的字幕；稍等片刻，片段会出现在这里。`
-                        : '未配置语音转写服务，本次仅保存录音。配置后可在会议详情中重新转写并生成纪要。'}
+                        ? `每 ${segmentSeconds} 秒更新一次，请稍候。`
+                        : '未配置转写，本次仅保存录音。'}
                     </p>
                   </div>
                 ) : (
@@ -715,7 +701,7 @@ export function RecordPage() {
                   ))
                 )}
               </div>
-              <div className="studio-live-foot">实时片段用于会议中的快速回顾；会后将基于完整文字稿生成纪要。</div>
+              
             </aside>
           </div>
         )}
@@ -728,9 +714,7 @@ export function RecordPage() {
               </div>
               <div className="eyebrow eyebrow-light">SAVE FAILED</div>
               <h2>录音未能写入磁盘</h2>
-              <p>
-                录音仍暂存在内存中，请不要关闭应用。请检查磁盘剩余空间或数据目录写入权限，然后重试保存。
-              </p>
+              <p>录音暂存在内存中，请检查磁盘空间或目录权限后重试。</p>
               <div className="studio-save-error-detail">
                 <CircleAlert size={15} />
                 <span>{saveError || '保存失败'}</span>
@@ -742,7 +726,7 @@ export function RecordPage() {
                   </button>
                 )}
               </div>
-              <p className="studio-legal">若多次重试仍失败，请先不要退出 TeMates，并检查数据目录：{settings?.general.dataDir}</p>
+              <p className="studio-legal">数据目录：{settings?.general.dataDir}</p>
             </div>
           </div>
         )}

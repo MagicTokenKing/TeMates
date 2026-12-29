@@ -15,7 +15,6 @@ function BootScreen({ error, onRetry }: { error?: string | null; onRetry?: () =>
       <div className="boot-card">
         <LogoMark size={56} />
         <div className="boot-name">TeMates</div>
-        <div className="boot-tagline">MEETING INTELLIGENCE FOR MICROSOFT TEAMS</div>
         {error ? (
           <>
             <p className="boot-error">启动时遇到问题：{error}</p>
@@ -25,7 +24,7 @@ function BootScreen({ error, onRetry }: { error?: string | null; onRetry?: () =>
           </>
         ) : (
           <div className="boot-loading">
-            <Loader2 size={16} className="spin" /> 正在载入本地会议数据…
+            <Loader2 size={16} className="spin" /> 正在载入…
           </div>
         )}
       </div>

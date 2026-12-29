@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CalendarPlus,
   FileInput,
-  FileText,
   NotebookPen,
   Plus,
   Search,
@@ -14,7 +13,7 @@ import {
 import type { Meeting } from '../../shared/types';
 import { formatDateShort, formatDuration, formatTime } from '../../shared/format';
 import { useApp } from '../lib/app-context';
-import { SOURCE_LABELS, statusLabel, truncate } from '../lib/ui';
+import { truncate } from '../lib/ui';
 import { AddMeetingModal } from '../components/AddMeetingModal';
 import { ImportTranscriptModal } from '../components/ImportTranscriptModal';
 import { SourceChip, StatusPill } from '../components/Badges';
@@ -23,7 +22,7 @@ type FilterKey = 'all' | 'ready' | 'pending' | 'scheduled' | 'failed';
 
 const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: 'all', label: '全部' },
-  { key: 'ready', label: '已生成纪要' },
+  { key: 'ready', label: '有纪要' },
   { key: 'pending', label: '待处理' },
   { key: 'scheduled', label: '已安排' },
   { key: 'failed', label: '异常' }
@@ -38,11 +37,11 @@ function matchesFilter(meeting: Meeting, filter: FilterKey): boolean {
 function snippetOf(meeting: Meeting): string {
   if (meeting.minutes?.overview) return truncate(meeting.minutes.overview, 110);
   if (meeting.transcript.length > 0) return truncate(meeting.transcript[0].text, 110);
-  if (meeting.status === 'recording') return '会议正在录制中，实时转写片段会陆续出现在会议详情与录音室中。';
-  if (meeting.status === 'processing') return meeting.processing?.message || '正在处理录音…';
-  if (meeting.status === 'failed') return meeting.error ? truncate(meeting.error, 110) : '上次处理未完成，可打开详情重试。';
-  if (meeting.status === 'recorded') return '录音已保存，尚未生成纪要。可配置转写服务后重新转写，或直接生成基础纪要。';
-  return meeting.joinUrl ? '已关联 Teams 会议链接，可提前进入录音室准备记录。' : '尚未开始录制，可点击右侧“开始录制”。';
+  if (meeting.status === 'recording') return '正在录制…';
+  if (meeting.status === 'processing') return meeting.processing?.message || '正在处理…';
+  if (meeting.status === 'failed') return meeting.error ? truncate(meeting.error, 110) : '处理失败，可重试。';
+  if (meeting.status === 'recorded') return '录音已保存，待生成纪要。';
+  return meeting.joinUrl ? '已关联 Teams 链接' : '尚未录制';
 }
 
 export function MeetingsPage() {
@@ -92,10 +91,9 @@ export function MeetingsPage() {
     <div className="page meetings-page">
       <header className="page-head">
         <div>
-          <div className="eyebrow">LIBRARY / 会议记录</div>
           <h1>会议记录</h1>
           <p className="page-subtitle">
-            共 {meetings.length} 场会议 · {readyCount} 份纪要 · 录音与文字稿仅保存在这台电脑上
+            共 {meetings.length} 场会议 · {readyCount} 份纪要
           </p>
         </div>
         <div className="head-actions">
@@ -148,8 +146,8 @@ export function MeetingsPage() {
           <strong>{meetings.length === 0 ? '还没有会议记录' : '没有找到符合条件的会议'}</strong>
           <p>
             {meetings.length === 0
-              ? '点击“开始录制”记录一场 Teams 会议，或导入已有的转写文本，让 TeMates 整理成纪要。'
-              : '尝试切换筛选条件，或换一个搜索关键词。'}
+              ? '点击“开始录制”，或导入已有文字稿生成纪要。'
+              : '换个筛选条件或关键词。'}
           </p>
           {meetings.length === 0 ? (
             <div className="library-empty-actions">
@@ -250,11 +248,6 @@ export function MeetingsPage() {
           ))}
         </div>
       )}
-
-      <div className="library-footnote">
-        <FileText size={14} />
-        提示：会议记录支持导出为 Markdown；在会议详情页可以重新转写、重新生成纪要或删除记录。来源：{Object.values(SOURCE_LABELS).join(' / ')}
-      </div>
 
       {showAdd && <AddMeetingModal onClose={() => setShowAdd(false)} />}
       {showImport && (

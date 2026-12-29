@@ -1,10 +1,15 @@
-export type LlmPreset = 'deepseek' | 'openai' | 'qwen' | 'siliconflow' | 'ollama' | 'custom';
+export type LlmPreset = 'gateway' | 'deepseek' | 'openai' | 'qwen' | 'siliconflow' | 'ollama' | 'custom';
 export type AsrPreset = 'openai' | 'groq' | 'siliconflow' | 'local' | 'custom';
 
 export interface LlmConfig {
   preset: LlmPreset;
   baseUrl: string;
   model: string;
+}
+
+export interface LocalModelOption {
+  id: string;
+  name: string;
 }
 
 export interface AsrConfig {
@@ -35,7 +40,7 @@ export interface SettingsPatch {
 }
 
 export interface PublicSettings {
-  llm: LlmConfig & { hasApiKey: boolean };
+  llm: LlmConfig & { hasApiKey: boolean; availableModels: LocalModelOption[] };
   asr: AsrConfig & { hasApiKey: boolean };
   teams: TeamsConfig & {
     msRedirectUri: string;
@@ -207,6 +212,7 @@ export interface TematesApi {
   settings: {
     get(): Promise<PublicSettings>;
     update(patch: SettingsPatch): Promise<PublicSettings>;
+    importLocalModels(): Promise<PublicSettings>;
     testLlm(draft?: LlmDraft): Promise<TestResult>;
     testAsr(draft?: AsrDraft): Promise<TestResult>;
   };

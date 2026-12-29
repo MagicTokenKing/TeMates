@@ -10,7 +10,7 @@
   [![Platform](https://img.shields.io/badge/platform-Windows%20x64-D95D36?style=flat-square)](#下载与安装)
 </div>
 
-> **English overview** — TeMates is a local-first Windows desktop companion for Microsoft Teams meetings. It captures system audio (loopback) and your microphone as two separate tracks, transcribes them with any OpenAI-compatible ASR service (or optional local faster-whisper), generates structured Chinese meeting minutes with an LLM (with a deterministic extractive fallback when no model is configured), syncs Teams calendars through Microsoft Graph or Outlook ICS, and exports Markdown. No Teams bot or admin deployment is required. MIT licensed.
+> **English overview** — TeMates is a local-first Windows desktop companion for Microsoft Teams meetings. It captures system audio (loopback) and your microphone as two separate tracks, transcribes them with any OpenAI-compatible ASR service (or optional local faster-whisper), generates structured Chinese meeting minutes with an LLM (including one-click import of models from the local model service configuration; deterministic extractive fallback when no model is configured), syncs Teams calendars through Microsoft Graph or Outlook ICS, and exports Markdown. The interface uses a Microsoft Teams-inspired purple-and-white theme with Segoe UI / Microsoft YaHei typography. No Teams bot or admin deployment is required. MIT licensed.
 
 ---
 
@@ -76,14 +76,15 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 | 会议管理 | 工作台快速记录、会议统计与常用入口；会议列表筛选与搜索；全文转写内搜索；重新转写 / 重新生成纪要；删除记录及录音 |
 | 导入与添加 | 手动添加会议（含入会链接、参会人）；导入已有转写文本（支持 `[mm:ss] 姓名：内容` 格式）并生成纪要 |
 | 导出 | 一键复制 Markdown；导出 `.md` 文件（含元信息、纪要、待办表格与全文转写） |
-| 界面与本地化 | Microsoft Teams 风格紫白配色；中文界面；数据目录可配置；API Key 与 Microsoft 令牌经系统凭据加密；英文 / 数字使用 Times New Roman、中文使用宋体 |
+| 界面与本地化 | Microsoft Teams 风格紫白配色；Segoe UI / 微软雅黑字体；中文界面与精简文案；数据目录可配置；API Key 与 Microsoft 令牌经系统凭据加密 |
+| 本机模型导入 | AI 纪要可选择“本机模型服务”，一键读取本机已配置的可用模型，自动加密保存接入信息并在下拉框中切换 |
 | 离线选项 | 本机 faster-whisper 转写（可选安装）+ Ollama 本地模型生成纪要 |
 
 ## 下载与安装
 
 ### 推荐：安装包
 
-1. 前往 [Releases](https://github.com/MagicTokenKing/TeMates/releases/latest) 下载最新的 `TeMates-Setup-1.0.1.exe`。
+1. 前往 [Releases](https://github.com/MagicTokenKing/TeMates/releases/latest) 下载最新的 `TeMates-Setup-1.0.2.exe`。
 2. 双击安装，按向导选择安装目录；安装完成后桌面与开始菜单会出现 **TeMates** 快捷方式。
 3. 当前安装包**未做代码签名**，Windows SmartScreen 可能提示“Windows 已保护你的电脑”。确认文件来自本仓库 Releases 后，点击“更多信息 → 仍要运行”即可。
 
@@ -105,8 +106,9 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 打开左侧 **设置**：
 
 1. **01 · AI 会议纪要**
-   - 选择服务商（DeepSeek / OpenAI / 通义千问 / 硅基流动 / Ollama / 自定义兼容接口）。
-   - 填写 API Key（Ollama 不需要），点击 **测试连接** 确认可用，再点击右上角 **保存设置**。
+   - 选择服务商（本机模型服务 / DeepSeek / OpenAI / 通义千问 / 硅基流动 / Ollama / 自定义兼容接口）。
+   - 选择 **本机模型服务** 时，TeMates 会自动读取本机已配置的可用模型；在“可用模型”下拉框中切换，点击 **测试连接** 后 **保存**。
+   - 使用云端服务时填写 API Key（Ollama 不需要），同样先 **测试连接** 再 **保存**。
    - 不配置或调用失败时，TeMates 会使用“基础提取模式”生成纪要，并在界面明确提示需要人工复核。
 2. **02 · 语音转写**
    - 选择服务商（OpenAI / Groq / 硅基流动 / 本机 faster-whisper / 自定义兼容接口），填写 API Key（本机模式不需要）。
@@ -187,6 +189,7 @@ Microsoft Teams 自带录制与转写，但通常受租户策略、许可证和�
 
 | 预设 | Base URL | 默认模型 | 说明 |
 | --- | --- | --- | --- |
+| 本机模型服务 | 自动导入 | 自动导入 | 从本机已配置的模型中一键导入，下拉切换；接入信息加密保存，界面不显示底层细节 |
 | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` | 中文纪要效果稳定，推荐国内用户 |
 | OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | 官方 API 或兼容网关 |
 | 通义千问（DashScope） | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` | 阿里云百炼兼容模式 |
@@ -379,7 +382,7 @@ TeMates/
 │  ├─ components/                # 侧边栏、徽标、弹窗、音频播放器等
 │  └─ pages/                     # 工作台、会议记录、会议详情、录音室、设置
 ├─ python/                       # 可选本机 faster-whisper 桥接脚本
-├─ tests/                        # Vitest 单元测试（30 项）
+├─ tests/                        # Vitest 单元测试（36 项）
 ├─ scripts/                      # 图标生成、演示数据、截图脚本
 ├─ docs/                         # Teams 集成教程、隐私说明、截图
 ├─ build/                        # 应用图标资源
@@ -390,7 +393,7 @@ TeMates/
 
 ## 测试与验证
 
-仓库包含 **30 项 Vitest 单元测试**（`npm test`），覆盖：
+仓库包含 **36 项 Vitest 单元测试**（`npm test`），覆盖：
 
 - 转写文本解析（时间戳、发言人、续行、纯文本合并）
 - 基础提取（负责人 / 截止时间 / 优先级 / 问题句过滤 / 不编造内容）
@@ -399,6 +402,7 @@ TeMates/
 - ICS 解析（RRULE 展开、EXDATE、取消与全天事件过滤、参会人、Teams 链接 HTML 实体解码）
 - Microsoft Graph 日期解析与事件转换
 - 设置与密钥（不向渲染进程暴露 Key、留空保持、显式清除、数值边界、持久化）
+- 本机模型导入（来源解析、端点规范化、展示名称清理、密钥加密、模型保留与目录持久化）
 
 此外，在 **Windows 11 + Electron 45.8.2** 上使用 Playwright 驱动真实应用做了端到端冒烟验证（Chromium 模拟媒体设备 + 本地 Mock OpenAI 兼容服务）：
 
@@ -407,6 +411,7 @@ TeMates/
 - 结束后自动保存 → 生成结构化纪要 → 进入详情页 → 复制 Markdown（剪贴板回读校验）
 - 导入带时间戳与发言人的转写并生成纪要
 - 手动添加会议并出现在列表
+- 本机模型服务导入：从真实本机配置读取 45 个可用模型并测试连接成功；Mock 服务验证“导入 → 切换模型 → 测试连接 → 保存 → 导入转写并生成纪要”全流程，界面文案不出现底层接入字样
 
 **未包含在本仓库自动化验证中的部分**：真实第三方 ASR / LLM 账号调用、真实 Microsoft Entra 应用与 Graph 登录（需要你的租户与凭据）、真实 Teams 通话中的系统声音回环效果（受声卡、耳机、蓝牙与 Windows 音频设置影响）、NSIS 安装包在全新机器上的安装体验。这些部分需要结合你的实际环境验证；如遇问题欢迎提交 Issue 并附上应用内错误提示（请勿包含 API Key 或会议机密内容）。
 

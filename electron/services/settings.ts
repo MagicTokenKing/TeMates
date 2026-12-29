@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { JsonFile } from '../lib/store';
 import { createSecretCodec, type SecretCodec } from '../lib/secrets';
+import { importLocalModelsFromFile } from './localModels';
 import {
   DEFAULT_ASR_PRESET,
   DEFAULT_LLM_PRESET,
@@ -14,6 +15,7 @@ import type {
   GeneralConfig,
   LlmConfig,
   LlmDraft,
+  LocalModelOption,
   PublicSettings,
   SettingsPatch,
   TeamsConfig
@@ -24,6 +26,7 @@ export interface StoredSettings {
   asr: AsrConfig;
   teams: TeamsConfig;
   general: GeneralConfig;
+  localModels: LocalModelOption[];
   secrets: {
     llmApiKey: string;
     asrApiKey: string;
@@ -49,6 +52,7 @@ function defaultSettings(): StoredSettings {
     asr: { preset: DEFAULT_ASR_PRESET, baseUrl: asr.baseUrl, model: asr.model, language: 'zh' },
     teams: { msClientId: '', msTenantId: 'common', icsUrl: '' },
     general: { displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true },
+    localModels: [],
     secrets: { llmApiKey: '', asrApiKey: '' }
   };
 }
@@ -76,6 +80,11 @@ export class SettingsService {
       asr: { ...base.asr, ...(loaded.asr ?? {}) },
       teams: { ...base.teams, ...(loaded.teams ?? {}) },
       general: { ...base.general, ...(loaded.general ?? {}) },
+      localModels: Array.isArray(loaded.localModels)
+        ? loaded.localModels.filter(
+            (item): item is LocalModelOption => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string')
+          )
+        : [],
       secrets: { ...base.secrets, ...(loaded.secrets ?? {}) }
     };
     if (!this.data.teams.msTenantId) this.data.teams.msTenantId = 'common';
@@ -89,7 +98,11 @@ export class SettingsService {
 
   getPublic(graph?: { connected: boolean; account: string }): PublicSettings {
     return {
-      llm: { ...this.data.llm, hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.llmApiKey)) },
+      llm: {
+        ...this.data.llm,
+        hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.llmApiKey)),
+        availableModels: this.data.localModels.map((model) => ({ ...model }))
+      },
       asr: { ...this.data.asr, hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.asrApiKey)) },
       teams: {
         ...this.data.teams,
@@ -107,6 +120,7 @@ export class SettingsService {
       asr: { ...this.data.asr },
       teams: { ...this.data.teams },
       general: { ...this.data.general },
+      localModels: [...this.data.localModels],
       secrets: { ...this.data.secrets }
     };
 
@@ -149,6 +163,26 @@ export class SettingsService {
       }
     }
 
+    this.data = next;
+    this.file.write(next);
+    return this.getPublic();
+  }
+
+  /** Imports model entries from the local host config; no vendor wording is stored for display. */
+  importLocalModels(sourcePath?: string): PublicSettings {
+    const imported = importLocalModelsFromFile(sourcePath);
+    const keepCurrent =
+      this.data.llm.preset === 'gateway' && imported.models.some((model) => model.id === this.data.llm.model);
+    const next: StoredSettings = {
+      ...this.data,
+      llm: {
+        preset: 'gateway',
+        baseUrl: imported.baseUrl,
+        model: keepCurrent ? this.data.llm.model : imported.models[0].id
+      },
+      localModels: imported.models,
+      secrets: { ...this.data.secrets, llmApiKey: this.codec.encrypt(imported.apiKey) }
+    };
     this.data = next;
     this.file.write(next);
     return this.getPublic();

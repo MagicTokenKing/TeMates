@@ -71,9 +71,8 @@ export function HomePage() {
     <div className="page home-page">
       <header className="page-head home-head">
         <div>
-          <div className="eyebrow">WORKBENCH / 工作台</div>
           <h1>会议工作台</h1>
-          <p className="page-subtitle">{formatLongToday(now)} · 让每一场讨论都有迹可循</p>
+          <p className="page-subtitle">{formatLongToday(now)}</p>
         </div>
         <div className="head-actions">
           <button type="button" className="btn btn-outline" onClick={syncCalendar} disabled={syncing}>
@@ -92,28 +91,23 @@ export function HomePage() {
             <Sparkles size={18} />
           </div>
           <div className="setup-banner-text">
-            <strong>{!asrReady ? '语音转写尚未配置' : 'AI 纪要模型尚未配置'}</strong>
-            <span>
-              {!asrReady
-                ? '录音与基础纪要可直接使用；配置转写服务后，可获得实时字幕与完整文字稿。'
-                : '仍可使用规则提取的基础纪要；配置大模型后，纪要与待办会更准确、更完整。'}
-            </span>
+            <strong>{!asrReady ? '尚未配置语音转写' : '尚未配置纪要模型'}</strong>
+            <span>{!asrReady ? '当前可用录音与基础纪要' : '当前使用基础纪要模式'}</span>
           </div>
           <Link to="/settings" className="btn btn-outline btn-sm">
-            前往设置 <ArrowRight size={14} />
+            去设置 <ArrowRight size={14} />
           </Link>
         </div>
       )}
 
       <section className="hero-card">
         <div className="hero-copy">
-          <div className="eyebrow eyebrow-light">QUICK CAPTURE · 快速记录</div>
           <h2>
-            把正在进行的讨论，
+            把会议讨论，
             <br />
-            变成可执行的纪要。
+            变成可执行纪要。
           </h2>
-          <p>同时记录 Teams 远端声音与本机麦克风，自动区分发言来源，会后整理出要点、决议与待办。</p>
+          <p>记录 Teams 双路声音，自动转写并生成纪要。</p>
           <div className="hero-actions">
             <Link to="/record" className="btn btn-accent btn-lg">
               <Video size={17} /> 开始录制
@@ -122,17 +116,6 @@ export function HomePage() {
               <CalendarClock size={16} /> 添加会议
             </button>
           </div>
-          <ol className="hero-steps">
-            <li>
-              <span>01</span>捕获双路声音
-            </li>
-            <li>
-              <span>02</span>实时分轨转写
-            </li>
-            <li>
-              <span>03</span>生成结构化纪要
-            </li>
-          </ol>
         </div>
         <div className="hero-art" aria-hidden="true">
           <svg viewBox="0 0 320 270" fill="none">
@@ -155,13 +138,13 @@ export function HomePage() {
             <g transform="translate(138 28)">
               <rect width="124" height="28" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.26)" />
               <circle cx="17" cy="14" r="4" fill="#FF8FA8" />
-              <text x="29" y="18" fill="#FFFFFF" fontSize="11" letterSpacing="1.4" fontFamily="Times New Roman, serif">
+              <text x="29" y="18" fill="#FFFFFF" fontSize="11" letterSpacing="1.4" fontFamily="Segoe UI, Microsoft YaHei, sans-serif">
                 REC · 00:24:18
               </text>
             </g>
             <g transform="translate(30 210)">
               <rect width="152" height="30" rx="15" fill="rgba(255,255,255,0.09)" stroke="rgba(255,255,255,0.18)" />
-              <text x="18" y="19" fill="#E7E5FF" fontSize="10.5" letterSpacing="1.5" fontFamily="Times New Roman, serif">
+              <text x="18" y="19" fill="#E7E5FF" fontSize="10.5" letterSpacing="1.5" fontFamily="Segoe UI, Microsoft YaHei, sans-serif">
                 SYSTEM AUDIO + MIC
               </text>
             </g>
@@ -180,7 +163,6 @@ export function HomePage() {
           <div>
             <div className="stat-value">{weekMeetings}</div>
             <div className="stat-label">本周会议</div>
-            <div className="stat-sub">场</div>
           </div>
         </div>
         <div className="stat-card">
@@ -190,7 +172,6 @@ export function HomePage() {
           <div>
             <div className="stat-value">{generatedCount}</div>
             <div className="stat-label">已生成纪要</div>
-            <div className="stat-sub">份</div>
           </div>
         </div>
         <div className="stat-card">
@@ -200,7 +181,6 @@ export function HomePage() {
           <div>
             <div className="stat-value">{recordedCount}</div>
             <div className="stat-label">已录制会议</div>
-            <div className="stat-sub">场</div>
           </div>
         </div>
         <div className="stat-card">
@@ -213,18 +193,13 @@ export function HomePage() {
               <span className="stat-unit">{durationUnit}</span>
             </div>
             <div className="stat-label">累计记录时长</div>
-            <div className="stat-sub">已保存录音</div>
           </div>
         </div>
       </section>
 
       <section className="quick-entry-section" aria-label="常用入口">
         <div className="quick-entry-heading">
-          <div>
-            <div className="eyebrow">SHORTCUTS</div>
-            <h2>常用入口</h2>
-          </div>
-          <span className="quick-entry-note">录音、转写与纪要都只保存在这台电脑上</span>
+          <h2>常用入口</h2>
         </div>
         <div className="quick-entry-grid">
           <Link to="/record" className="quick-entry-card quick-entry-primary">
@@ -233,7 +208,7 @@ export function HomePage() {
             </span>
             <div className="quick-entry-body">
               <strong>开始录制</strong>
-              <span>进入录音室，记录当前 Teams 会议的双路声音并实时转写。</span>
+              <span>记录会议并实时转写</span>
             </div>
             <ArrowUpRight size={19} className="quick-entry-arrow" />
           </Link>
@@ -243,7 +218,7 @@ export function HomePage() {
             </span>
             <div className="quick-entry-body">
               <strong>导入转写</strong>
-              <span>粘贴已有的会议文字稿，由 TeMates 整理成结构化纪要。</span>
+              <span>粘贴文字稿生成纪要</span>
             </div>
             <ArrowUpRight size={19} className="quick-entry-arrow" />
           </Link>
@@ -253,7 +228,7 @@ export function HomePage() {
             </span>
             <div className="quick-entry-body">
               <strong>会议记录</strong>
-              <span>查看全部会议的文字稿、智能纪要与录音回放，支持导出 Markdown。</span>
+              <span>查看、导出纪要与录音</span>
             </div>
             <ArrowUpRight size={19} className="quick-entry-arrow" />
           </Link>

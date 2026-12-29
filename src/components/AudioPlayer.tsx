@@ -57,8 +57,7 @@ export function AudioPlayer({ meetingId, hasAudio, mimeType, durationSec }: Prop
           <Headphones size={22} />
         </div>
         <div>
-          <div className="eyebrow">AUDIO PLAYBACK</div>
-          <h2>会议录音</h2>
+          <h2>录音回放</h2>
           <p>
             WebM / Opus · 32 kbps
             {durationSec ? ` · ${formatDuration(durationSec)}` : ''}
@@ -80,7 +79,7 @@ export function AudioPlayer({ meetingId, hasAudio, mimeType, durationSec }: Prop
       )}
       <div className="audio-foot">
         <ShieldCheck size={15} />
-        <span>录音由系统声音回环与本机麦克风混合而成，仅保存在这台电脑上，不会上传到 GitHub 或 TeMates 服务器。</span>
+        <span>混合录音仅保存在本机。</span>
       </div>
     </section>
   );

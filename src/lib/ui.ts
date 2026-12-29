@@ -48,7 +48,7 @@ export const PRIORITY_LABELS: Record<ActionItem['priority'], string> = {
 };
 
 export function minutesModeLabel(minutes: Minutes): string {
-  return minutes.mode === 'llm' ? `AI 生成${minutes.model ? ` · ${minutes.model}` : ''}` : '基础提取 · 建议人工复核';
+  return minutes.mode === 'llm' ? `AI 生成${minutes.model ? ` · ${minutes.model}` : ''}` : '基础提取';
 }
 
 export function truncate(text: string, max: number): string {
