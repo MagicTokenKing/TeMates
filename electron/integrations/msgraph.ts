@@ -106,16 +106,16 @@ export function graphEventToCalendarEvent(item: GraphEventItem): CalendarEvent |
 }
 
 function callbackHtml(title: string, message: string, ok: boolean): string {
-  const accent = ok ? '#2F7D5B' : '#B23A2B';
+  const accent = ok ? '#107C10' : '#C50F1F';
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>${title}</title>
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F5F0E6;color:#17231E;font-family:"Times New Roman","SimSun",serif;}
-  main{max-width:460px;padding:40px 44px;background:#FFFCF6;border:1px solid #E4DDCF;border-radius:18px;box-shadow:0 18px 50px -24px rgba(23,35,30,.35);text-align:center;}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F5F5FA;color:#242424;font-family:"Times New Roman","SimSun",serif;}
+  main{max-width:460px;padding:40px 44px;background:#FFFFFF;border:1px solid #E5E3F0;border-radius:18px;box-shadow:0 18px 50px -24px rgba(59,58,140,.35);text-align:center;}
   .dot{width:46px;height:46px;border-radius:50%;background:${accent};margin:0 auto 18px;}
   h1{font-size:24px;margin:0 0 12px;font-weight:700;}
-  p{font-size:16px;line-height:1.7;margin:0;color:#4B554E;}
-  small{display:block;margin-top:18px;color:#8A8F86;font-size:13px;letter-spacing:.08em;}
+  p{font-size:16px;line-height:1.7;margin:0;color:#424242;}
+  small{display:block;margin-top:18px;color:#8A8886;font-size:13px;letter-spacing:.08em;}
 </style></head>
 <body><main><div class="dot"></div><h1>${title}</h1><p>${message}</p><small>TeMates · Microsoft Teams 会议纪要</small></main></body></html>`;
 }

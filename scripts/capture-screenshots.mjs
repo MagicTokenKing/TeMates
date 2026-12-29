@@ -71,6 +71,8 @@ try {
   await shot('settings-teams');
 
   await go('#/record');
+  // Tick the consent box so the primary action renders in its enabled state.
+  await page.locator('.consent-check').click();
   await shot('studio');
 
   if (errors.length > 0) {

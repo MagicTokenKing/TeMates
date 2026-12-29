@@ -39,7 +39,7 @@ interface AudioWaveProps {
   quietColor?: string;
 }
 
-function AudioWaveCanvas({ getLevel, active, height, bars = 64, color = '#F08A63', quietColor = 'rgba(255,247,236,0.16)' }: AudioWaveProps) {
+function AudioWaveCanvas({ getLevel, active, height, bars = 64, color = '#C7C5FF', quietColor = 'rgba(255,255,255,0.15)' }: AudioWaveProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const levelRef = useRef(getLevel);
   levelRef.current = getLevel;
@@ -577,8 +577,8 @@ export function RecordPage() {
                   active={status === 'recording'}
                   height={116}
                   bars={72}
-                  color="#F08A63"
-                  quietColor="rgba(255,247,236,0.13)"
+                  color="#C7C5FF"
+                  quietColor="rgba(255,255,255,0.14)"
                 />
               </div>
 
@@ -599,8 +599,8 @@ export function RecordPage() {
                     active={status === 'recording' && sources.remote}
                     height={42}
                     bars={32}
-                    color="#A9B2FF"
-                    quietColor="rgba(169,178,255,0.15)"
+                    color="#9DB4FF"
+                    quietColor="rgba(157,180,255,0.16)"
                   />
                 </div>
                 <div className={`rec-source ${sources.local ? '' : 'is-off'}`}>
@@ -619,8 +619,8 @@ export function RecordPage() {
                     active={status === 'recording' && sources.local}
                     height={42}
                     bars={32}
-                    color="#F08A63"
-                    quietColor="rgba(240,138,99,0.15)"
+                    color="#F2A7D8"
+                    quietColor="rgba(242,167,216,0.16)"
                   />
                 </div>
               </div>

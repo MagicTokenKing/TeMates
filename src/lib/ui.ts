@@ -57,19 +57,8 @@ export function truncate(text: string, max: number): string {
   return `${clean.slice(0, max).trimEnd()}…`;
 }
 
-export function isUpcoming(meeting: Meeting, now = new Date()): boolean {
-  if (meeting.status !== 'scheduled') return false;
-  const start = new Date(meeting.startTime).getTime();
-  const end = meeting.endTime ? new Date(meeting.endTime).getTime() : start + 60 * 60 * 1000;
-  return end >= now.getTime() - 10 * 60 * 1000;
-}
-
 export function sortByStartDesc(meetings: Meeting[]): Meeting[] {
   return [...meetings].sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
-}
-
-export function sortByStartAsc(meetings: Meeting[]): Meeting[] {
-  return [...meetings].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 }
 
 export function meetingDurationSeconds(meeting: Meeting): number {

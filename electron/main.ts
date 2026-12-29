@@ -66,13 +66,13 @@ function createWindow(): void {
     minWidth: 1120,
     minHeight: 740,
     show: false,
-    backgroundColor: '#F5F0E6',
+    backgroundColor: '#F5F5FA',
     title: 'TeMates',
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
     titleBarOverlay:
       process.platform === 'win32' || process.platform === 'linux'
-        ? { color: '#F5F0E6', symbolColor: '#1B2A24', height: 40 }
+        ? { color: '#F5F5FA', symbolColor: '#242424', height: 40 }
         : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
