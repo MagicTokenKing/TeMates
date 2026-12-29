@@ -1,0 +1,752 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  AudioLines,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  ExternalLink,
+  Info,
+  Loader2,
+  Mic,
+  Pause,
+  Play,
+  Radio,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  TriangleAlert,
+  Video
+} from 'lucide-react';
+import type { Meeting, TranscriptSegment } from '../../shared/types';
+import { formatClock, formatFullDate, formatLongToday, formatTime, formatTimestamp } from '../../shared/format';
+import { speakerLabel } from '../../shared/minutes';
+import { api, errorText } from '../lib/api';
+import { useApp } from '../lib/app-context';
+import { RecordingEngine, type RecordingResult } from '../lib/recording';
+import { BrandLockup } from '../components/Logo';
+import { StatusPill } from '../components/Badges';
+import { truncate } from '../lib/ui';
+
+type StudioStatus = 'idle' | 'starting' | 'recording' | 'paused' | 'saving' | 'save-error';
+
+interface AudioWaveProps {
+  getLevel: () => number;
+  active: boolean;
+  height: number;
+  bars?: number;
+  color?: string;
+  quietColor?: string;
+}
+
+function AudioWaveCanvas({ getLevel, active, height, bars = 64, color = '#F08A63', quietColor = 'rgba(255,247,236,0.16)' }: AudioWaveProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const levelRef = useRef(getLevel);
+  levelRef.current = getLevel;
+
+  useEffect(() => {
+    let raf = 0;
+    let smooth = 0;
+    const history = new Array<number>(bars).fill(0);
+    const draw = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const width = canvas.clientWidth;
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.max(1, Math.round(width * dpr));
+      const targetH = Math.max(1, Math.round(height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const next = active ? Math.min(1, Math.max(0, levelRef.current())) : 0;
+      smooth = smooth * 0.74 + next * 0.26;
+      history.push(smooth);
+      history.shift();
+      const gap = bars > 40 ? 4 : 3;
+      const barW = Math.max(1.6, (width - (bars - 1) * gap) / bars);
+      const mid = height / 2;
+      history.forEach((value, index) => {
+        const energy = Math.min(1, value * 1.45);
+        const barH = Math.max(3, Math.pow(energy, 0.72) * height * 0.92);
+        const x = index * (barW + gap);
+        const y = mid - barH / 2;
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, barH, Math.min(barW / 2, 2.6));
+        ctx.fillStyle = value > 0.025 ? color : quietColor;
+        ctx.globalAlpha = value > 0.025 ? 0.58 + Math.min(0.42, value) : 1;
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [active, bars, color, height, quietColor]);
+
+  return <canvas ref={canvasRef} className="wave-canvas" style={{ height }} aria-hidden="true" />;
+}
+
+function mergeSegment(list: TranscriptSegment[], segment: TranscriptSegment): TranscriptSegment[] {
+  const exists = list.some((item) => item.id === segment.id);
+  const next = exists ? list.map((item) => (item.id === segment.id ? segment : item)) : [...list, segment];
+  return next.sort((a, b) => a.startMs - b.startMs || (a.source === 'remote' ? 0 : 1) - (b.source === 'remote' ? 0 : 1));
+}
+
+export function RecordPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { meetings, settings, upsertMeeting, removeMeetingLocal, notify } = useApp();
+
+  const [selectedId, setSelectedId] = useState(() => searchParams.get('meetingId') ?? '');
+  const [subject, setSubject] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState<StudioStatus>('idle');
+  const [activeMeeting, setActiveMeeting] = useState<Meeting | null>(null);
+  const [liveSegments, setLiveSegments] = useState<TranscriptSegment[]>([]);
+  const [pendingChunks, setPendingChunks] = useState(0);
+  const [chunkErrors, setChunkErrors] = useState(0);
+  const [lastChunkError, setLastChunkError] = useState('');
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [sources, setSources] = useState({ remote: true, local: true });
+  const [saveError, setSaveError] = useState('');
+
+  const engineRef = useRef<RecordingEngine | null>(null);
+  const stoppedResultRef = useRef<RecordingResult | null>(null);
+  const liveFeedRef = useRef<HTMLDivElement | null>(null);
+
+  const asrReady = settings !== null && (settings.asr.preset === 'local' || Boolean(settings.asr.baseUrl && settings.asr.hasApiKey));
+  const liveEnabled = asrReady;
+  const segmentSeconds = settings?.general.segmentSeconds ?? 15;
+
+  const selectableMeetings = useMemo(() => {
+    const rank = (meeting: Meeting) => (meeting.status === 'scheduled' ? 0 : meeting.status === 'failed' ? 1 : 2);
+    return meetings
+      .filter((meeting) => meeting.status !== 'recording' && meeting.status !== 'processing')
+      .sort((a, b) => {
+        const diff = rank(a) - rank(b);
+        if (diff !== 0) return diff;
+        const ta = new Date(a.startTime).getTime();
+        const tb = new Date(b.startTime).getTime();
+        return rank(a) === 0 ? ta - tb : tb - ta;
+      });
+  }, [meetings]);
+
+  const selectedMeeting = selectedId ? selectableMeetings.find((meeting) => meeting.id === selectedId) ?? null : null;
+
+  useEffect(() => {
+    if (selectedId && !meetings.some((meeting) => meeting.id === selectedId)) setSelectedId('');
+  }, [selectedId, meetings]);
+
+  useEffect(() => {
+    if (status !== 'recording' && status !== 'paused') return;
+    const timer = window.setInterval(() => {
+      const ms = engineRef.current?.elapsedMs() ?? 0;
+      const seconds = Math.floor(ms / 1000);
+      setElapsedSec((previous) => (previous === seconds ? previous : seconds));
+    }, 180);
+    return () => window.clearInterval(timer);
+  }, [status]);
+
+  const busy = status === 'recording' || status === 'paused' || status === 'saving';
+  useEffect(() => {
+    if (!busy) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [busy]);
+
+  useEffect(() => {
+    return () => {
+      const engine = engineRef.current;
+      if (engine) {
+        engineRef.current = null;
+        void engine.abort();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (liveFeedRef.current) liveFeedRef.current.scrollTop = liveFeedRef.current.scrollHeight;
+  }, [liveSegments.length, liveSegments]);
+
+  const openJoin = async (url: string | undefined) => {
+    if (!url) return;
+    try {
+      await api.app.openExternal(url);
+      notify('已在浏览器 / Teams 中打开会议链接', 'info');
+    } catch (err) {
+      notify(errorText(err), 'error');
+    }
+  };
+
+  const persistResult = async (meetingId: string, result: RecordingResult) => {
+    const saved = await api.recording.save({
+      meetingId,
+      data: result.data,
+      mimeType: result.mimeType,
+      durationSec: Math.max(1, Math.round(result.durationMs / 1000))
+    });
+    upsertMeeting(saved);
+    notify('录音已保存，正在生成会议纪要', 'success');
+    navigate(`/meetings/${saved.id}`, { replace: true });
+  };
+
+  const handleStart = async () => {
+    if (status === 'starting') return;
+    setError('');
+    setSaveError('');
+    if (selectedId && !selectedMeeting) {
+      setError('所选会议已不存在，请重新选择会议或改为快速会议');
+      return;
+    }
+    setStatus('starting');
+    let createdQuick: Meeting | null = null;
+    let engine: RecordingEngine | null = null;
+    try {
+      let target: Meeting;
+      if (selectedMeeting) {
+        target = selectedMeeting;
+      } else {
+        const now = new Date();
+        const fallback = `快速会议 · ${now.getMonth() + 1}月${now.getDate()}日 ${formatTime(now.toISOString())}`;
+        target = await api.meetings.create({
+          subject: subject.trim() || fallback,
+          startTime: now.toISOString(),
+          source: 'quick'
+        });
+        createdQuick = target;
+        upsertMeeting(target);
+      }
+
+      engine = new RecordingEngine({
+        meetingId: target.id,
+        segmentMs: segmentSeconds,
+        enableLiveTranscription: liveEnabled,
+        onChunkStart: () => setPendingChunks((count) => count + 1),
+        onChunkResult: (result, _track, _index) => {
+          setPendingChunks((count) => Math.max(0, count - 1));
+          if (result.ok) {
+            if (result.segment) setLiveSegments((previous) => mergeSegment(previous, result.segment as TranscriptSegment));
+          } else {
+            setChunkErrors((count) => count + 1);
+            setLastChunkError(result.error || '实时转写片段识别失败');
+          }
+        }
+      });
+      await engine.start();
+
+      const began = await api.recording.begin(target.id);
+      engineRef.current = engine;
+      setActiveMeeting(began);
+      upsertMeeting(began);
+      setLiveSegments([]);
+      setPendingChunks(0);
+      setChunkErrors(0);
+      setLastChunkError('');
+      setWarnings([...engine.warnings]);
+      setSources({ remote: engine.hasRemoteSource(), local: engine.hasLocalSource() });
+      setElapsedSec(0);
+      setConsent(false);
+      setStatus('recording');
+    } catch (err) {
+      if (engine) await engine.abort();
+      if (createdQuick) {
+        try {
+          await api.meetings.remove(createdQuick.id);
+        } catch {
+          /* ignore cleanup failure */
+        }
+        removeMeetingLocal(createdQuick.id);
+      }
+      setError(errorText(err));
+      setStatus('idle');
+    }
+  };
+
+  const togglePause = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (status === 'recording') {
+      engine.pause();
+      setStatus('paused');
+    } else if (status === 'paused') {
+      engine.resume();
+      setStatus('recording');
+    }
+  };
+
+  const handleStop = async () => {
+    const engine = engineRef.current;
+    if (!engine || !activeMeeting || status === 'saving' || status === 'save-error') return;
+    setStatus('saving');
+    setError('');
+    try {
+      const result = await engine.stop();
+      engineRef.current = null;
+      stoppedResultRef.current = result;
+      setWarnings(result.warnings);
+      await persistResult(activeMeeting.id, result);
+    } catch (err) {
+      setSaveError(errorText(err));
+      setStatus('save-error');
+    }
+  };
+
+  const retrySave = async () => {
+    const result = stoppedResultRef.current;
+    if (!activeMeeting || !result) return;
+    setStatus('saving');
+    setSaveError('');
+    try {
+      await persistResult(activeMeeting.id, result);
+    } catch (err) {
+      setSaveError(errorText(err));
+      setStatus('save-error');
+    }
+  };
+
+  const recordingLevel = () => {
+    const levels = engineRef.current?.getLevels();
+    if (!levels) return 0;
+    return Math.min(1, Math.max(levels.remote, levels.local, (levels.remote + levels.local) * 0.55));
+  };
+
+  const topbarNote =
+    status === 'starting'
+      ? '正在准备音频源…'
+      : status === 'recording' || status === 'paused'
+        ? '录制中 · 请先结束录制'
+        : status === 'saving'
+          ? '正在保存录音，请稍候…'
+          : '';
+
+  const isActiveView = Boolean(activeMeeting) && status !== 'idle' && status !== 'starting';
+
+  return (
+    <div className="studio-page">
+      <header className="studio-topbar">
+        {busy || status === 'starting' || status === 'save-error' ? (
+          <span className="studio-brand">
+            <BrandLockup compact />
+          </span>
+        ) : (
+          <Link to="/" className="studio-brand" aria-label="TeMates 首页">
+            <BrandLockup compact />
+          </Link>
+        )}
+        <div className="studio-topbar-title">RECORDING STUDIO · 录音室</div>
+        <div className="studio-topbar-right">
+          {topbarNote ? (
+            <span className="studio-topbar-note">
+              {(status === 'recording' || status === 'paused') && <span className="rec-dot" />}
+              {topbarNote}
+            </span>
+          ) : status === 'save-error' ? (
+            <span className="studio-topbar-note">录音尚未保存</span>
+          ) : (
+            <Link to="/" className="studio-exit">
+              退出录音室
+            </Link>
+          )}
+        </div>
+      </header>
+
+      <div className="studio-content">
+        {!isActiveView && (
+          <div className="studio-setup">
+            <div className="studio-setup-left">
+              <div className="eyebrow eyebrow-light">RECORDING STUDIO · 录音室</div>
+              <h1>准备记录这场会议</h1>
+              <p className="studio-lead">同时采集 Teams 远端声音与本机麦克风，分轨转写，并在结束后整理成可执行的会议纪要。</p>
+
+              {error && (
+                <div className="studio-error" role="alert">
+                  <CircleAlert size={18} />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="studio-form-card">
+                <label className="studio-field">
+                  <span className="studio-field-label">关联会议</span>
+                  <div className="select-wrap">
+                    <select
+                      value={selectedId}
+                      onChange={(event) => setSelectedId(event.target.value)}
+                      disabled={status === 'starting'}
+                      aria-label="关联会议"
+                    >
+                      <option value="">不关联日程 · 快速会议</option>
+                      {selectableMeetings.map((meeting) => (
+                        <option key={meeting.id} value={meeting.id}>
+                          {meeting.status === 'scheduled'
+                            ? `${formatFullDate(meeting.startTime)} · ${meeting.subject}`
+                            : `[${meeting.status === 'ready' ? '已有纪要' : meeting.status === 'failed' ? '处理异常' : '已有记录'}] ${meeting.subject}`}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={17} className="select-chevron" />
+                  </div>
+                </label>
+
+                {selectedMeeting ? (
+                  <div className="selected-meeting">
+                    <div className="selected-meeting-top">
+                      <StatusPill meeting={selectedMeeting} />
+                      <span className="selected-meeting-time">{formatFullDate(selectedMeeting.startTime)}</span>
+                    </div>
+                    <strong>{selectedMeeting.subject}</strong>
+                    <div className="selected-meeting-bottom">
+                      <span>
+                        {selectedMeeting.attendees.length > 0 ? `${selectedMeeting.attendees.length} 位参会人` : '未记录参会人'}
+                        {selectedMeeting.joinUrl ? ' · 已关联 Teams 链接' : ' · 未关联会议链接'}
+                      </span>
+                      {selectedMeeting.joinUrl && (
+                        <button type="button" className="studio-join-btn" onClick={() => openJoin(selectedMeeting.joinUrl)} disabled={status === 'starting'}>
+                          <ExternalLink size={14} /> 打开 Teams 会议
+                        </button>
+                      )}
+                    </div>
+                    {(selectedMeeting.minutes || selectedMeeting.transcript.length > 0) && (
+                      <div className="studio-inline-warn">
+                        <TriangleAlert size={14} />
+                        该会议已有文字稿或纪要，开始新录制会清空原有内容。若只是想重新整理，请回到会议详情使用“重新生成纪要”。
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <label className="studio-field">
+                    <span className="studio-field-label">
+                      会议主题 <em>快速会议可留空，将自动命名</em>
+                    </span>
+                    <input
+                      className="studio-input"
+                      value={subject}
+                      onChange={(event) => setSubject(event.target.value)}
+                      placeholder="例如：系泊方案讨论 / 周例会"
+                      maxLength={120}
+                      disabled={status === 'starting'}
+                    />
+                  </label>
+                )}
+              </div>
+
+              <div className="source-grid">
+                <div className="source-tile">
+                  <span className="source-icon source-icon-indigo">
+                    <Radio size={19} />
+                  </span>
+                  <div>
+                    <strong>系统声音</strong>
+                    <span>Teams 远端参会人 · 通过扬声器回环捕获</span>
+                  </div>
+                  <em>自动</em>
+                </div>
+                <div className="source-tile">
+                  <span className="source-icon source-icon-coral">
+                    <Mic size={19} />
+                  </span>
+                  <div>
+                    <strong>本机麦克风</strong>
+                    <span>我的发言 · 建议佩戴耳机减少回声</span>
+                  </div>
+                  <em>自动</em>
+                </div>
+              </div>
+
+              <div className={`studio-ai-line ${liveEnabled ? 'is-on' : 'is-off'}`}>
+                {liveEnabled ? <Sparkles size={15} /> : <Info size={15} />}
+                <span>
+                  {liveEnabled
+                    ? `实时转写已开启：每 ${segmentSeconds} 秒生成带发言来源的字幕片段。`
+                    : '未配置语音转写服务：本次仅保存录音，配置后可在会议详情中重新转写并生成纪要。'}
+                </span>
+                {!liveEnabled && (
+                  <button type="button" className="studio-inline-link" onClick={() => navigate('/settings')}>
+                    去配置
+                  </button>
+                )}
+              </div>
+
+              <label className="consent-check">
+                <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={status === 'starting'} />
+                <span className="check-ui">
+                  <Check size={13} />
+                </span>
+                <span>我已告知参会者并获得录音许可，录音仅保存在本机并用于生成会议纪要。</span>
+              </label>
+
+              <div className="studio-start-row">
+                <button
+                  type="button"
+                  className="btn btn-accent btn-xl"
+                  onClick={handleStart}
+                  disabled={!consent || status === 'starting' || Boolean(selectedId && !selectedMeeting)}
+                >
+                  {status === 'starting' ? (
+                    <>
+                      <Loader2 size={19} className="spin" /> 正在准备音频源…
+                    </>
+                  ) : (
+                    <>
+                      <Video size={19} /> 开始录制
+                    </>
+                  )}
+                </button>
+                <span className="studio-start-hint">
+                  <ShieldCheck size={14} /> 音频与文字稿只保存在这台电脑上
+                </span>
+              </div>
+              <p className="studio-legal">请遵守所在地法律法规与公司合规要求；未经许可请勿录制或传播他人发言。</p>
+            </div>
+
+            <aside className="studio-aside">
+              <div className="studio-tip-card">
+                <div className="eyebrow eyebrow-light">BEFORE YOU START</div>
+                <h3>开始前的 30 秒检查</h3>
+                <ol>
+                  <li>
+                    <span>01</span>
+                    <div>
+                      <strong>先加入 Teams 会议</strong>
+                      <p>确认对方声音从默认扬声器或耳机输出；系统声音通过回环捕获，建议把 Teams 扬声器保持开启。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span>02</span>
+                    <div>
+                      <strong>佩戴耳机效果更好</strong>
+                      <p>可减少麦克风重复拾取远端声音，录音回放更清晰，也能降低回声干扰。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span>03</span>
+                    <div>
+                      <strong>关闭通知与背景音乐</strong>
+                      <p>系统回环会录下电脑正在播放的所有声音，录制期间建议开启专注模式。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span>04</span>
+                    <div>
+                      <strong>了解发言来源</strong>
+                      <p>系统声音标为“远端参会人”，麦克风标为“我（本机）”；远端多人无法自动区分姓名。</p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+              <div className="studio-aside-note">
+                <AudioLines size={16} />
+                <span>录制过程中可以切换到 Teams 窗口；请保持 TeMates 与系统声音处于播放状态，不要关闭应用。</span>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {isActiveView && activeMeeting && status !== 'save-error' && (
+          <div className="studio-recording">
+            <div className="studio-rec-main">
+              <div className="rec-topline">
+                <span className={`rec-badge ${status === 'paused' ? 'is-paused' : status === 'saving' ? 'is-saving' : ''}`}>
+                  <span className="rec-dot" />
+                  {status === 'saving' ? '正在保存录音' : status === 'paused' ? '已暂停' : 'REC · 正在录制'}
+                </span>
+                <span className="rec-subject">{activeMeeting.subject}</span>
+              </div>
+
+              <div className="rec-timer" aria-live="off">
+                {formatClock(elapsedSec)}
+              </div>
+              <div className="rec-date">
+                {formatLongToday(new Date())} · {activeMeeting.source === 'quick' ? '快速会议' : '关联会议'} · WebM / Opus
+              </div>
+
+              <div className="rec-wave">
+                <AudioWaveCanvas
+                  getLevel={recordingLevel}
+                  active={status === 'recording'}
+                  height={116}
+                  bars={72}
+                  color="#F08A63"
+                  quietColor="rgba(255,247,236,0.13)"
+                />
+              </div>
+
+              <div className="rec-sources">
+                <div className={`rec-source ${sources.remote ? '' : 'is-off'}`}>
+                  <div className="rec-source-head">
+                    <span className="rec-source-icon remote">
+                      <Radio size={16} />
+                    </span>
+                    <div>
+                      <strong>系统声音</strong>
+                      <span>Teams 远端参会人</span>
+                    </div>
+                    <em>{sources.remote ? (status === 'paused' ? '已暂停' : status === 'saving' ? '已停止' : '采集中') : '未捕获'}</em>
+                  </div>
+                  <AudioWaveCanvas
+                    getLevel={() => engineRef.current?.getLevels().remote ?? 0}
+                    active={status === 'recording' && sources.remote}
+                    height={42}
+                    bars={32}
+                    color="#A9B2FF"
+                    quietColor="rgba(169,178,255,0.15)"
+                  />
+                </div>
+                <div className={`rec-source ${sources.local ? '' : 'is-off'}`}>
+                  <div className="rec-source-head">
+                    <span className="rec-source-icon local">
+                      <Mic size={16} />
+                    </span>
+                    <div>
+                      <strong>本机麦克风</strong>
+                      <span>{settings?.general.displayName || '我（本机）'}</span>
+                    </div>
+                    <em>{sources.local ? (status === 'paused' ? '已暂停' : status === 'saving' ? '已停止' : '采集中') : '未捕获'}</em>
+                  </div>
+                  <AudioWaveCanvas
+                    getLevel={() => engineRef.current?.getLevels().local ?? 0}
+                    active={status === 'recording' && sources.local}
+                    height={42}
+                    bars={32}
+                    color="#F08A63"
+                    quietColor="rgba(240,138,99,0.15)"
+                  />
+                </div>
+              </div>
+
+              {warnings.length > 0 && (
+                <div className="studio-warn" role="status">
+                  <TriangleAlert size={18} />
+                  <div>
+                    {warnings.map((warning, index) => (
+                      <p key={index}>{warning}</p>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <div className="studio-error" role="alert">
+                  <CircleAlert size={18} />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="rec-controls">
+                <button type="button" className="btn btn-on-dark btn-lg" onClick={togglePause} disabled={status === 'saving'}>
+                  {status === 'paused' ? <Play size={18} /> : <Pause size={18} />}
+                  {status === 'paused' ? '继续录制' : '暂停'}
+                </button>
+                <button type="button" className="btn btn-danger-solid btn-lg" onClick={handleStop} disabled={status === 'saving'}>
+                  {status === 'saving' ? <Loader2 size={18} className="spin" /> : <Square size={16} fill="currentColor" />}
+                  {status === 'saving' ? '正在保存录音…' : '结束并生成纪要'}
+                </button>
+              </div>
+              <p className="rec-hint">
+                {status === 'saving'
+                  ? '正在完成最后一个转写片段并写入本地文件，请稍候…'
+                  : '结束后录音会保存到本机，自动转写并生成纪要；处理期间可以离开录音室。'}
+              </p>
+            </div>
+
+            <aside className="studio-live">
+              <div className="studio-live-head">
+                <div>
+                  <div className="eyebrow eyebrow-light">LIVE TRANSCRIPT</div>
+                  <h3>实时转写</h3>
+                </div>
+                <span className={`live-state ${liveEnabled ? 'is-on' : 'is-off'}`}>
+                  {!liveEnabled ? (
+                    '未开启'
+                  ) : pendingChunks > 0 ? (
+                    <>
+                      <Loader2 size={13} className="spin" /> 识别中
+                    </>
+                  ) : (
+                    '实时更新'
+                  )}
+                </span>
+              </div>
+
+              {liveEnabled && chunkErrors > 0 && (
+                <div className="live-error">
+                  <CircleAlert size={15} />
+                  <span>
+                    有 {chunkErrors} 个实时片段识别失败，结束后会自动重试完整转写。
+                    {lastChunkError ? `（${truncate(lastChunkError, 70)}）` : ''}
+                  </span>
+                </div>
+              )}
+
+              <div className="live-feed" ref={liveFeedRef}>
+                {liveSegments.length === 0 ? (
+                  <div className="live-empty">
+                    <AudioLines size={28} strokeWidth={1.5} />
+                    <strong>{liveEnabled ? '等待第一段发言…' : '实时转写未开启'}</strong>
+                    <p>
+                      {liveEnabled
+                        ? `每 ${segmentSeconds} 秒会生成一段带发言来源的字幕；稍等片刻，片段会出现在这里。`
+                        : '未配置语音转写服务，本次仅保存录音。配置后可在会议详情中重新转写并生成纪要。'}
+                    </p>
+                  </div>
+                ) : (
+                  liveSegments.map((segment) => (
+                    <div key={segment.id} className="live-line">
+                      <div className="live-line-meta">
+                        <span className="live-line-time">{formatTimestamp(segment.startMs)}</span>
+                        <span className={`speaker-chip ${segment.source === 'remote' ? 'speaker-remote' : 'speaker-local'}`}>
+                          {segment.source === 'remote' ? <Radio size={11} /> : <Mic size={11} />}
+                          {speakerLabel(segment)}
+                        </span>
+                      </div>
+                      <p>{segment.text}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="studio-live-foot">实时片段用于会议中的快速回顾；会后将基于完整文字稿生成纪要。</div>
+            </aside>
+          </div>
+        )}
+
+        {status === 'save-error' && activeMeeting && (
+          <div className="studio-save-error">
+            <div className="studio-save-error-card">
+              <div className="studio-error-icon">
+                <TriangleAlert size={28} />
+              </div>
+              <div className="eyebrow eyebrow-light">SAVE FAILED</div>
+              <h2>录音未能写入磁盘</h2>
+              <p>
+                录音仍暂存在内存中，请不要关闭应用。请检查磁盘剩余空间或数据目录写入权限，然后重试保存。
+              </p>
+              <div className="studio-save-error-detail">
+                <CircleAlert size={15} />
+                <span>{saveError || '保存失败'}</span>
+              </div>
+              <div className="state-actions">
+                {stoppedResultRef.current && (
+                  <button type="button" className="btn btn-accent btn-lg" onClick={retrySave}>
+                    <Sparkles size={17} /> 重试保存
+                  </button>
+                )}
+              </div>
+              <p className="studio-legal">若多次重试仍失败，请先不要退出 TeMates，并检查数据目录：{settings?.general.dataDir}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

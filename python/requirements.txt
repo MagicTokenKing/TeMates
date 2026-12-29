@@ -1,0 +1,3 @@
+# Optional local speech-to-text backend used by TeMates when ASR provider is "local".
+# Install with:  pip install -r python/requirements.txt
+faster-whisper>=1.1.0

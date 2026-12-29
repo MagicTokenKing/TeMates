@@ -1,0 +1,191 @@
+import path from 'node:path';
+import { JsonFile } from '../lib/store';
+import { createSecretCodec, type SecretCodec } from '../lib/secrets';
+import {
+  DEFAULT_ASR_PRESET,
+  DEFAULT_LLM_PRESET,
+  MS_REDIRECT_URI,
+  getAsrPreset,
+  getLlmPreset
+} from '../../shared/defaults';
+import type {
+  AsrConfig,
+  AsrDraft,
+  GeneralConfig,
+  LlmConfig,
+  LlmDraft,
+  PublicSettings,
+  SettingsPatch,
+  TeamsConfig
+} from '../../shared/types';
+
+export interface StoredSettings {
+  llm: LlmConfig;
+  asr: AsrConfig;
+  teams: TeamsConfig;
+  general: GeneralConfig;
+  secrets: {
+    llmApiKey: string;
+    asrApiKey: string;
+  };
+}
+
+export interface RuntimeAiConfig {
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+  preset: string;
+}
+
+export interface RuntimeAsrConfig extends RuntimeAiConfig {
+  language: string;
+}
+
+function defaultSettings(): StoredSettings {
+  const llm = getLlmPreset(DEFAULT_LLM_PRESET);
+  const asr = getAsrPreset(DEFAULT_ASR_PRESET);
+  return {
+    llm: { preset: DEFAULT_LLM_PRESET, baseUrl: llm.baseUrl, model: llm.model },
+    asr: { preset: DEFAULT_ASR_PRESET, baseUrl: asr.baseUrl, model: asr.model, language: 'zh' },
+    teams: { msClientId: '', msTenantId: 'common', icsUrl: '' },
+    general: { displayName: '我（本机）', segmentSeconds: 15, autoGenerateMinutes: true },
+    secrets: { llmApiKey: '', asrApiKey: '' }
+  };
+}
+
+function cleanString(value: unknown, fallback: string): string {
+  return typeof value === 'string' ? value.trim() : fallback;
+}
+
+export class SettingsService {
+  private readonly file: JsonFile<StoredSettings>;
+  private readonly codec: SecretCodec;
+  private data: StoredSettings;
+
+  constructor(
+    private readonly dataDir: string,
+    private readonly version: string,
+    codec?: SecretCodec
+  ) {
+    this.codec = codec ?? createSecretCodec();
+    this.file = new JsonFile(path.join(dataDir, 'settings.json'), defaultSettings);
+    const base = defaultSettings();
+    const loaded = this.file.read();
+    this.data = {
+      llm: { ...base.llm, ...(loaded.llm ?? {}) },
+      asr: { ...base.asr, ...(loaded.asr ?? {}) },
+      teams: { ...base.teams, ...(loaded.teams ?? {}) },
+      general: { ...base.general, ...(loaded.general ?? {}) },
+      secrets: { ...base.secrets, ...(loaded.secrets ?? {}) }
+    };
+    if (!this.data.teams.msTenantId) this.data.teams.msTenantId = 'common';
+    if (!Number.isFinite(this.data.general.segmentSeconds)) this.data.general.segmentSeconds = 15;
+    this.data.general.segmentSeconds = Math.min(60, Math.max(8, Math.round(this.data.general.segmentSeconds)));
+  }
+
+  getDataDir(): string {
+    return this.dataDir;
+  }
+
+  getPublic(graph?: { connected: boolean; account: string }): PublicSettings {
+    return {
+      llm: { ...this.data.llm, hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.llmApiKey)) },
+      asr: { ...this.data.asr, hasApiKey: Boolean(this.codec.decrypt(this.data.secrets.asrApiKey)) },
+      teams: {
+        ...this.data.teams,
+        msRedirectUri: MS_REDIRECT_URI,
+        graphConnected: graph?.connected ?? false,
+        graphAccount: graph?.account ?? ''
+      },
+      general: { ...this.data.general, dataDir: this.dataDir, version: this.version }
+    };
+  }
+
+  update(patch: SettingsPatch): PublicSettings {
+    const next: StoredSettings = {
+      llm: { ...this.data.llm },
+      asr: { ...this.data.asr },
+      teams: { ...this.data.teams },
+      general: { ...this.data.general },
+      secrets: { ...this.data.secrets }
+    };
+
+    if (patch.llm) {
+      next.llm.preset = cleanString(patch.llm.preset, next.llm.preset) as LlmConfig['preset'];
+      next.llm.baseUrl = cleanString(patch.llm.baseUrl, next.llm.baseUrl);
+      next.llm.model = cleanString(patch.llm.model, next.llm.model);
+      if (patch.llm.apiKey && patch.llm.apiKey.trim()) {
+        next.secrets.llmApiKey = this.codec.encrypt(patch.llm.apiKey.trim());
+      } else if (patch.llm.clearApiKey) {
+        next.secrets.llmApiKey = '';
+      }
+    }
+
+    if (patch.asr) {
+      next.asr.preset = cleanString(patch.asr.preset, next.asr.preset) as AsrConfig['preset'];
+      next.asr.baseUrl = cleanString(patch.asr.baseUrl, next.asr.baseUrl);
+      next.asr.model = cleanString(patch.asr.model, next.asr.model);
+      next.asr.language = cleanString(patch.asr.language, next.asr.language) || 'auto';
+      if (patch.asr.apiKey && patch.asr.apiKey.trim()) {
+        next.secrets.asrApiKey = this.codec.encrypt(patch.asr.apiKey.trim());
+      } else if (patch.asr.clearApiKey) {
+        next.secrets.asrApiKey = '';
+      }
+    }
+
+    if (patch.teams) {
+      next.teams.msClientId = cleanString(patch.teams.msClientId, next.teams.msClientId);
+      next.teams.msTenantId = cleanString(patch.teams.msTenantId, next.teams.msTenantId) || 'common';
+      next.teams.icsUrl = cleanString(patch.teams.icsUrl, next.teams.icsUrl);
+    }
+
+    if (patch.general) {
+      next.general.displayName = cleanString(patch.general.displayName, next.general.displayName) || '我（本机）';
+      if (typeof patch.general.segmentSeconds === 'number' && Number.isFinite(patch.general.segmentSeconds)) {
+        next.general.segmentSeconds = Math.min(60, Math.max(8, Math.round(patch.general.segmentSeconds)));
+      }
+      if (typeof patch.general.autoGenerateMinutes === 'boolean') {
+        next.general.autoGenerateMinutes = patch.general.autoGenerateMinutes;
+      }
+    }
+
+    this.data = next;
+    this.file.write(next);
+    return this.getPublic();
+  }
+
+  getRuntime(): RuntimeAiConfig & { asr: RuntimeAsrConfig; general: GeneralConfig; teams: TeamsConfig } {
+    return {
+      baseUrl: this.data.llm.baseUrl,
+      model: this.data.llm.model,
+      apiKey: this.codec.decrypt(this.data.secrets.llmApiKey),
+      preset: this.data.llm.preset,
+      asr: this.getAsrRuntime(),
+      general: { ...this.data.general },
+      teams: { ...this.data.teams }
+    };
+  }
+
+  getLlmRuntime(draft?: LlmDraft): RuntimeAiConfig {
+    const preset = draft?.preset ?? this.data.llm.preset;
+    const storedKey = this.codec.decrypt(this.data.secrets.llmApiKey);
+    return {
+      preset,
+      baseUrl: (draft?.baseUrl ?? this.data.llm.baseUrl).trim(),
+      model: (draft?.model ?? this.data.llm.model).trim(),
+      apiKey: draft?.apiKey && draft.apiKey.trim() ? draft.apiKey.trim() : storedKey
+    };
+  }
+
+  getAsrRuntime(draft?: AsrDraft): RuntimeAsrConfig {
+    const preset = draft?.preset ?? this.data.asr.preset;
+    const storedKey = this.codec.decrypt(this.data.secrets.asrApiKey);
+    return {
+      preset,
+      baseUrl: (draft?.baseUrl ?? this.data.asr.baseUrl).trim(),
+      model: (draft?.model ?? this.data.asr.model).trim(),
+      language: (draft?.language ?? this.data.asr.language).trim(),
+      apiKey: draft?.apiKey && draft.apiKey.trim() ? draft.apiKey.trim() : storedKey
+    };
+  }
+}
